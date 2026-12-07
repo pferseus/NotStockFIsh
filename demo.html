@@ -40,6 +40,10 @@
       box-sizing: border-box;
     }
 
+    [hidden] {
+      display: none !important;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
@@ -1165,9 +1169,9 @@
       <div class="panel-inner">
         <div class="card">
           <div class="seg-bar" role="group" aria-label="Pin scenario presets">
-            <button type="button" class="seg-btn pin-preset-btn" data-scenario="ep" aria-pressed="true">En passant trap</button>
+            <button type="button" class="seg-btn pin-preset-btn" data-scenario="ep" aria-pressed="true">En passant</button>
             <button type="button" class="seg-btn pin-preset-btn" data-scenario="pin" aria-pressed="false">Rook pin</button>
-            <button type="button" class="seg-btn pin-preset-btn" data-scenario="knight" aria-pressed="false">Pinned knight</button>
+            <button type="button" class="seg-btn pin-preset-btn" data-scenario="knight" aria-pressed="false">Knight pin</button>
             <button type="button" class="seg-btn pin-preset-btn" data-scenario="wallpin" aria-pressed="false">Wall shield</button>
           </div>
 
