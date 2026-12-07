@@ -3,34 +3,42 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NotStockFish — Bitboard-Masked DDA Interactive Visualizer</title>
+  <title>NotStockFish — Bitboard path validation and benchmark study</title>
   <style>
     :root {
-      --bg: #0d1117;
-      --surface: #151b23;
-      --surface-alt: #1d2530;
-      --border: #2b3544;
-      --border-strong: #3c4a5e;
-      --text: #e6edf3;
-      --text-muted: #9aa7b8;
-      --accent: #10b981;
-      --accent-dim: rgba(16, 185, 129, 0.16);
-      --amber: #f59e0b;
-      --amber-dim: rgba(245, 158, 11, 0.18);
-      --danger: #ef4444;
-      --danger-dim: rgba(239, 68, 68, 0.18);
-      --sky: #38bdf8;
-      --sky-dim: rgba(56, 189, 248, 0.16);
-      --sq-light: #d9d0c1;
-      --sq-dark: #687d6b;
-      --sq-text-light: #202923;
-      --sq-text-dark: #f2f5f3;
-      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --bg: #12110f;
+      --surface-1: #181614;
+      --surface-2: #211f1c;
+      --surface-3: #2a2723;
+      --border: rgba(239, 233, 222, 0.08);
+      --border-strong: rgba(239, 233, 222, 0.16);
+      --text: #efe9de;
+      --text-muted: #9b9488;
+      --text-faint: #6e685f;
+      --accent: #4cc38a;
+      --accent-hover: #5cd098;
+      --accent-fg: #0b2418;
+      --accent-soft: rgba(76, 195, 138, 0.12);
+      --danger: #d9534f;
+      --danger-soft: rgba(217, 83, 79, 0.14);
+      --step: #d9a05b;
+      --step-soft: rgba(217, 160, 91, 0.16);
+      --sq-light: #d6cbb8;
+      --sq-dark: #7a6b5b;
+      --sq-wall: #24211d;
+      --sq-ink-dark: #241f1a;
+      --sq-ink-light: #f3ede2;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
-      --radius: 8px;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --radius-card: 12px;
+      --radius-inner: 8px;
+      --radius-tag: 4px;
     }
 
-    *, *::before, *::after { box-sizing: border-box; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
 
     html, body {
       margin: 0;
@@ -38,12 +46,14 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 400;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
     }
 
-    :where(button, a, input, [tabindex]):focus-visible {
-      outline: 2px solid var(--sky);
+    :where(button, a, input, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
 
@@ -59,68 +69,58 @@
       border: 0;
     }
 
+    /* Header */
     .app-header {
-      background: var(--surface);
+      background: var(--bg);
       border-block-end: 1px solid var(--border);
-      padding: 14px 24px 0;
+      padding: 20px 24px 0;
     }
 
     .header-top {
-      max-width: 1320px;
+      max-width: 1240px;
       margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 12px 20px;
-      padding-block-end: 12px;
+      gap: 12px 24px;
+      padding-block-end: 16px;
     }
 
     .brand h1 {
       margin: 0;
-      font-size: clamp(1.15rem, 2vw, 1.45rem);
-      font-weight: 700;
-      letter-spacing: -0.02em;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
       color: var(--text);
+      line-height: 1.25;
     }
 
     .brand p {
-      margin: 2px 0 0;
-      font-size: 0.85rem;
+      margin: 4px 0 0;
+      font-size: 14px;
       color: var(--text-muted);
     }
 
-    .status-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+    .header-meta {
       font-family: var(--font-mono);
-      font-size: 0.76rem;
+      font-size: 12px;
       font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
     }
-
-    .stat-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-
-    .stat-pill strong { color: var(--accent); font-weight: 600; }
 
     .tabs-bar {
-      max-width: 1320px;
+      max-width: 1240px;
       margin: 0 auto;
       display: flex;
-      gap: 4px;
+      gap: 8px;
       overflow-x: auto;
       scrollbar-width: none;
     }
-    .tabs-bar::-webkit-scrollbar { display: none; }
+
+    .tabs-bar::-webkit-scrollbar {
+      display: none;
+    }
 
     .tab-btn {
       position: relative;
@@ -130,129 +130,221 @@
       border: 0;
       color: var(--text-muted);
       font-family: var(--font-sans);
-      font-size: 0.9rem;
-      font-weight: 600;
-      padding: 10px 16px 12px;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 12px 16px;
       min-block-size: 40px;
       cursor: pointer;
-      transition: color 150ms ease-out;
+      transition: color 160ms var(--ease);
     }
 
-    .tab-btn:hover { color: var(--text); }
+    .tab-btn:hover {
+      color: var(--text);
+    }
 
     .tab-btn[aria-selected="true"] {
-      color: var(--accent);
+      color: var(--text);
     }
 
     .tab-btn[aria-selected="true"]::after {
       content: "";
       position: absolute;
-      inset: auto 8px 0;
-      border-block-end: 3px solid var(--accent);
-      border-radius: 2px 2px 0 0;
+      inset: auto 12px 0;
+      border-block-end: 2px solid var(--accent);
     }
 
+    /* Main Layout */
     .main-wrap {
-      max-width: 1320px;
+      max-width: 1240px;
       margin: 0 auto;
-      padding: 20px 24px 36px;
+      padding: 24px 24px 32px;
     }
 
     .panel-inner {
       display: grid;
       grid-template-columns: minmax(320px, 460px) minmax(0, 1fr);
-      gap: 20px;
+      gap: 24px;
       align-items: start;
     }
 
     .panel-stack {
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 20px;
     }
 
     .card {
-      background: var(--surface);
+      background: var(--surface-1);
       border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
+      border-radius: var(--radius-card);
+      padding: 20px;
     }
 
     .card-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-block-end: 12px;
+      margin-block-end: 16px;
     }
 
     .card-title {
       margin: 0;
-      font-size: 0.96rem;
-      font-weight: 700;
-      letter-spacing: -0.01em;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.35;
     }
 
     .sub-caption {
-      font-size: 0.8rem;
+      margin: 4px 0 0;
+      font-size: 13px;
       color: var(--text-muted);
-      margin: 2px 0 0;
     }
 
-    /* Controls & Buttons */
-    .btn-row {
+    /* Keycap signature */
+    .keycap {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+      padding: 4px 8px;
+      border-radius: var(--radius-tag);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+
+    .keycap-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      color: var(--text-muted);
+    }
+
+    /* Segmented Controls & Buttons */
+    .seg-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+      margin-block-end: 12px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      border-radius: var(--radius-tag);
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 8px;
+      min-block-size: 32px;
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface-3);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .action-row {
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-block-end: 10px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-block-end: 16px;
     }
 
     .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       appearance: none;
-      background: var(--surface-alt);
-      color: var(--text);
-      border: 1px solid var(--border-strong);
-      border-radius: 6px;
-      padding: 6px 11px;
-      min-block-size: 32px;
+      border-radius: var(--radius-inner);
+      padding: 8px 16px;
+      min-block-size: 36px;
       font-family: var(--font-sans);
-      font-size: 0.8rem;
-      font-weight: 600;
+      font-size: 14px;
+      font-weight: 500;
       cursor: pointer;
-      transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out;
-    }
-
-    .btn:hover { background: #263140; border-color: #52647d; }
-
-    .btn[aria-pressed="true"] {
-      background: var(--accent-dim);
-      border-color: var(--accent);
-      color: #a7f3d0;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
     }
 
     .btn-primary {
+      flex: 1 1 auto;
       background: var(--accent);
-      color: #052e1f;
+      color: var(--accent-fg);
+      border: 1px solid transparent;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-3);
+      border-color: var(--border-strong);
+    }
+
+    .btn-quiet {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border-strong);
+      font-size: 13px;
+      padding: 8px 12px;
+    }
+
+    .btn-quiet:hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .btn-quiet[aria-pressed="true"] {
+      background: var(--accent-soft);
       border-color: var(--accent);
+      color: var(--text);
     }
 
-    .btn-primary:hover { background: #34d399; border-color: #34d399; }
-
-    .btn-amber {
-      background: var(--amber-dim);
-      border-color: var(--amber);
-      color: #fde68a;
+    .icon-svg {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
     }
 
-    .btn-amber:hover { background: rgba(245, 158, 11, 0.28); }
-
-    .btn-danger {
-      background: var(--danger-dim);
-      border-color: var(--danger);
-      color: #fecaca;
-    }
-
-    /* 8x8 Chessboard */
+    /* 8x8 Walnut Chessboard */
     .board-frame {
       display: grid;
       grid-template-columns: 20px 1fr;
@@ -266,8 +358,9 @@
       grid-template-rows: repeat(8, 1fr);
       height: 100%;
       font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: var(--text-muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-faint);
       text-align: center;
       align-items: center;
     }
@@ -277,8 +370,8 @@
       display: grid;
       grid-template-columns: repeat(8, 1fr);
       font-family: var(--font-mono);
-      font-size: 0.72rem;
-      color: var(--text-muted);
+      font-size: 12px;
+      color: var(--text-faint);
       text-align: center;
     }
 
@@ -286,8 +379,8 @@
       display: grid;
       grid-template-columns: repeat(8, minmax(0, 1fr));
       aspect-ratio: 1 / 1;
-      border: 2px solid var(--border-strong);
-      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-inner);
       overflow: hidden;
     }
 
@@ -299,45 +392,84 @@
       padding: 0;
       display: grid;
       place-items: center;
-      font-size: clamp(1.35rem, 2.7vw, 1.85rem);
-      line-height: 1;
       cursor: pointer;
       user-select: none;
-      transition: filter 120ms ease-out;
+      transition: filter 160ms var(--ease);
     }
 
-    .sq-btn.light { background: var(--sq-light); color: var(--sq-text-light); }
-    .sq-btn.dark { background: var(--sq-dark); color: var(--sq-text-dark); }
-    .sq-btn:hover { filter: brightness(1.06); }
+    .sq-btn.light {
+      background: var(--sq-light);
+      color: var(--sq-ink-dark);
+    }
+
+    .sq-btn.dark {
+      background: var(--sq-dark);
+      color: var(--sq-ink-light);
+    }
+
+    .sq-btn.is-wall {
+      background: var(--sq-wall);
+      color: var(--text-muted);
+    }
+
+    .sq-btn:hover {
+      filter: brightness(1.05);
+    }
+
+    .sq-btn svg {
+      width: 72%;
+      height: 72%;
+      pointer-events: none;
+      position: relative;
+      z-index: 2;
+    }
 
     .sq-btn .sq-idx {
       position: absolute;
-      inset: 2px auto auto 3px;
+      inset: 4px auto auto 4px;
       font-family: var(--font-mono);
-      font-size: 0.62rem;
-      font-weight: 700;
-      opacity: 0.78;
+      font-size: 10px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      opacity: 0.72;
       pointer-events: none;
+      z-index: 3;
     }
 
     .sq-btn .sq-tag {
       position: absolute;
-      inset: auto 2px 2px auto;
+      inset: auto 4px 4px auto;
       font-family: var(--font-mono);
-      font-size: 0.56rem;
-      font-weight: 700;
-      padding: 0 3px;
-      border-radius: 3px;
-      background: rgba(13, 17, 23, 0.78);
-      color: #fff;
+      font-size: 10px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 4px;
+      border-radius: var(--radius-tag);
+      background: rgba(18, 17, 15, 0.84);
+      color: var(--text);
       pointer-events: none;
+      z-index: 3;
     }
 
-    /* Square states */
-    .sq-btn.is-source { box-shadow: inset 0 0 0 3px #0284c7, inset 0 0 0 5px rgba(255,255,255,0.65); }
-    .sq-btn.is-target-clear { box-shadow: inset 0 0 0 4px var(--accent); }
-    .sq-btn.is-target-blocked { box-shadow: inset 0 0 0 4px var(--danger); }
-    .sq-btn.is-target-unaligned { box-shadow: inset 0 0 0 4px var(--amber); }
+    .sq-btn.is-source {
+      box-shadow: inset 0 0 0 2px var(--text);
+    }
+
+    .sq-btn.is-target-clear {
+      box-shadow: inset 0 0 0 3px var(--accent);
+    }
+
+    .sq-btn.is-target-blocked,
+    .sq-btn.is-king-check,
+    .sq-btn.is-ep-illegal {
+      box-shadow: inset 0 0 0 3px var(--danger);
+    }
+
+    .sq-btn.is-target-unaligned,
+    .sq-btn.is-pinned {
+      box-shadow: inset 0 0 0 3px var(--step);
+    }
 
     .sq-btn.is-between-clear::before,
     .sq-btn.is-between-hit::before,
@@ -347,178 +479,281 @@
       position: absolute;
       inset: 0;
       pointer-events: none;
+      z-index: 1;
+      transition: background-color 240ms var(--ease);
     }
 
-    .sq-btn.is-between-clear::before { background: rgba(16, 185, 129, 0.42); }
-    .sq-btn.is-between-hit::before { background: rgba(239, 68, 68, 0.45); }
+    .sq-btn.is-between-clear::before {
+      background: rgba(76, 195, 138, 0.30);
+    }
+
+    .sq-btn.is-between-hit::before {
+      background: rgba(217, 83, 79, 0.28);
+    }
+
     .sq-btn.is-dda-step::before {
-      background: rgba(245, 158, 11, 0.52);
-      box-shadow: inset 0 0 0 3px var(--amber);
+      background: rgba(217, 160, 91, 0.56);
+      box-shadow: inset 0 0 0 2px var(--step);
     }
 
     .sq-btn.is-legal-dot::after {
       content: "";
-      width: 28%;
-      height: 28%;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.88);
-      border: 2px solid #052e1f;
+      width: 24%;
+      height: 24%;
+      border-radius: 50%;
+      background: rgba(76, 195, 138, 0.85);
+      position: absolute;
+      z-index: 2;
       pointer-events: none;
     }
 
-    .sq-btn.is-ep-illegal::after {
-      content: "✗";
-      position: absolute;
-      font-size: 1.1rem;
-      font-weight: 800;
-      color: #fff;
-      background: var(--danger);
-      width: 22px;
-      height: 22px;
-      border-radius: 999px;
-      display: grid;
-      place-items: center;
-    }
-
-    .sq-btn.is-wall {
-      background: repeating-linear-gradient(
-        135deg,
-        #2d333b,
-        #2d333b 6px,
-        #1f242b 6px,
-        #1f242b 12px
-      );
-      color: #f87171;
-      font-weight: 700;
-    }
-
-    .sq-btn.is-king-check { box-shadow: inset 0 0 0 4px var(--danger); }
-    .sq-btn.is-pinned { box-shadow: inset 0 0 0 4px var(--amber); }
-
-    .board-footer {
+    /* Board Footer Controls */
+    .board-tools {
+      margin-block-start: 16px;
+      padding-block-start: 16px;
+      border-block-start: 1px solid var(--border);
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-block-start: 10px;
-      font-size: 0.78rem;
-      color: var(--text-muted);
+      flex-direction: column;
+      gap: 12px;
     }
 
     .legend {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
       align-items: center;
+      gap: 8px;
     }
 
-    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
-    .swatch {
-      width: 11px;
-      height: 11px;
-      border-radius: 3px;
-      border: 1px solid rgba(255,255,255,0.2);
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex: none;
     }
 
-    /* Telemetry right pane */
-    .telemetry-grid {
+    .tool-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+    }
+
+    .mode-group {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+    }
+
+    .mode-group .seg-btn {
+      padding: 4px 8px;
+      min-block-size: 28px;
+      font-size: 12px;
+    }
+
+    .idx-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .idx-toggle input {
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    /* Status label & Right Column Readout */
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 4px 12px;
+      border-radius: var(--radius-tag);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .status-tag.is-clear .dot { background: var(--accent); }
+    .status-tag.is-blocked .dot { background: var(--danger); }
+    .status-tag.is-step .dot { background: var(--step); }
+
+    .plain-lead {
+      margin: 0 0 16px;
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text);
+    }
+
+    .compare-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
-      margin-block-end: 14px;
     }
 
-    .metric-box {
-      background: var(--surface-alt);
+    .compare-box {
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 12px;
+      border-radius: var(--radius-inner);
+      padding: 16px;
+      transition: border-color 240ms var(--ease);
     }
 
-    .metric-box.is-fast { border-color: rgba(16, 185, 129, 0.5); }
-    .metric-box.is-slow { border-color: rgba(245, 158, 11, 0.45); }
+    .compare-box.is-engine-c {
+      border-color: rgba(76, 195, 138, 0.28);
+    }
 
-    .metric-label {
-      font-size: 0.75rem;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+    .compare-label {
+      font-size: 12px;
       color: var(--text-muted);
-      margin-block-end: 4px;
     }
 
-    .metric-val {
-      font-family: var(--font-mono);
-      font-size: 1.28rem;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .metric-val.green { color: var(--accent); }
-    .metric-val.amber { color: var(--amber); }
-
-    .metric-sub {
-      font-family: var(--font-mono);
-      font-size: 0.76rem;
-      color: var(--text-muted);
+    .compare-val {
       margin-block-start: 4px;
+      font-size: 22px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+      color: var(--text);
+    }
+
+    .compare-box.is-engine-c .compare-val {
+      color: var(--accent);
+    }
+
+    .compare-sub {
+      margin-block-start: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.45;
+    }
+
+    /* Collapsible Technical Drawer */
+    .tech-drawer {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+    }
+
+    .tech-drawer summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color 160ms var(--ease), background-color 160ms var(--ease);
+    }
+
+    .tech-drawer summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .tech-drawer summary:hover {
+      color: var(--text);
+      background: var(--surface-2);
+    }
+
+    .tech-drawer[open] summary {
+      color: var(--text);
+      border-block-end: 1px solid var(--border);
+    }
+
+    .tech-drawer summary .chev {
+      transition: transform 240ms var(--ease);
+    }
+
+    .tech-drawer[open] summary .chev {
+      transform: rotate(180deg);
+    }
+
+    .drawer-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
     }
 
     .eq-list {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      margin-block-end: 14px;
     }
 
     .eq-row {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
-      gap: 8px;
-      background: #0b0f14;
-      border: 1px solid var(--border);
-      border-radius: 6px;
+      gap: 8px 16px;
       padding: 8px 12px;
+      border-radius: var(--radius-inner);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
       font-family: var(--font-mono);
-      font-size: 0.82rem;
+      font-size: 12px;
       font-variant-numeric: tabular-nums;
     }
 
-    .eq-name { color: var(--text-muted); }
-    .eq-hex { color: var(--sky); font-weight: 700; }
-    .eq-hex.sentinel { color: #fca5a5; }
-    .eq-hex.clear { color: #6ee7b7; }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      font-weight: 700;
+    .eq-name {
+      color: var(--text-muted);
     }
-    .badge.clear { background: var(--accent-dim); color: #6ee7b7; border: 1px solid var(--accent); }
-    .badge.blocked { background: var(--danger-dim); color: #fca5a5; border: 1px solid var(--danger); }
-    .badge.unaligned { background: var(--amber-dim); color: #fde68a; border: 1px solid var(--amber); }
+
+    .eq-hex {
+      color: var(--text);
+      word-break: break-all;
+    }
+
+    .eq-hex.is-clear { color: var(--accent); }
+    .eq-hex.is-danger { color: var(--danger); }
 
     .bit-matrix-wrap {
       display: grid;
       grid-template-columns: auto 1fr;
-      gap: 14px;
+      gap: 16px;
       align-items: center;
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 12px;
+    }
+
+    .mini-title {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-block-end: 8px;
     }
 
     .mini-bits {
       display: grid;
       grid-template-columns: repeat(8, 16px);
-      gap: 2px;
+      gap: 4px;
+      padding: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-variant-numeric: tabular-nums;
     }
 
     .mini-cell {
@@ -526,77 +761,174 @@
       height: 16px;
       display: grid;
       place-items: center;
-      border-radius: 2px;
-      font-family: var(--font-mono);
-      font-size: 0.65rem;
-      background: #0d1117;
-      color: #4b5563;
-      border: 1px solid #222b38;
+      border-radius: var(--radius-tag);
+      background: var(--surface-2);
+      color: var(--text-faint);
     }
-    .mini-cell.bit-on { background: var(--accent-dim); color: #6ee7b7; border-color: var(--accent); font-weight: 700; }
-    .mini-cell.bit-hit { background: var(--danger-dim); color: #fca5a5; border-color: var(--danger); font-weight: 700; }
-    .mini-cell.bit-occ { background: var(--sky-dim); color: #bae6fd; border-color: var(--sky); }
 
-    /* Pin Pipeline Steps */
-    .stage-list {
+    .mini-cell.bit-on {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .mini-cell.bit-occ {
+      background: var(--step-soft);
+      color: var(--step);
+    }
+
+    .mini-cell.bit-hit {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .drawer-note {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* Tab 2 Timeline */
+    .timeline-list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
     }
 
-    .stage-card {
-      background: var(--surface-alt);
-      border: 1px solid var(--border);
-      border-inline-start: 4px solid var(--sky);
-      border-radius: 6px;
-      padding: 9px 12px;
-      font-size: 0.84rem;
+    .timeline-item {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 12px;
+      padding: 12px 0;
+      border-block-start: 1px solid var(--border);
     }
-    .stage-card.is-pass { border-inline-start-color: var(--accent); }
-    .stage-card.is-warn { border-inline-start-color: var(--amber); }
-    .stage-card.is-fail { border-inline-start-color: var(--danger); }
 
-    .stage-head {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      font-weight: 700;
-      margin-block-end: 3px;
+    .timeline-item:first-child {
+      border-block-start: 0;
+      padding-block-start: 0;
+    }
+
+    .timeline-item:last-child {
+      padding-block-end: 0;
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-tag);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 500;
+      display: grid;
+      place-items: center;
+      margin-block-start: 2px;
+    }
+
+    .step-num.is-alert {
+      background: var(--danger-soft);
+      border-color: rgba(217, 83, 79, 0.32);
+      color: var(--danger);
+    }
+
+    .step-num.is-ok {
+      background: var(--accent-soft);
+      border-color: rgba(76, 195, 138, 0.32);
+      color: var(--accent);
+    }
+
+    .timeline-head {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      margin-block-end: 4px;
+    }
+
+    .timeline-body {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
     }
 
     .mono-inline {
       font-family: var(--font-mono);
-      font-size: 0.8rem;
-      color: var(--sky);
-      word-break: break-word;
+      font-size: 12px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
     }
 
-    /* Charts & Tables */
+    /* Tab 3 Benchmarks */
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+    }
+
+    .summary-cell {
+      padding: 20px;
+      border-inline-start: 1px solid var(--border);
+    }
+
+    .summary-cell:first-child {
+      border-inline-start: 0;
+    }
+
+    .summary-num {
+      font-size: 24px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      line-height: 1.2;
+    }
+
+    .summary-cell.is-primary .summary-num {
+      color: var(--accent);
+    }
+
+    .summary-desc {
+      margin-block-start: 4px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
     .chart-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
+      gap: 20px;
     }
 
-    .chart-card-full { grid-column: 1 / -1; }
+    .chart-card-full {
+      grid-column: 1 / -1;
+    }
 
     figure {
       margin: 0;
     }
 
-    figcaption {
-      font-size: 0.8rem;
+    .fig-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text);
+      margin-block-end: 4px;
+    }
+
+    .fig-note {
+      font-size: 13px;
       color: var(--text-muted);
-      margin-block-start: 8px;
+      margin-block-start: 12px;
     }
 
     .svg-host {
       position: relative;
       width: 100%;
-      background: #0b0f14;
+      background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px;
+      border-radius: var(--radius-inner);
+      padding: 12px;
     }
 
     .svg-host svg {
@@ -608,47 +940,71 @@
     .chart-tooltip {
       position: absolute;
       pointer-events: none;
-      background: #1d2530;
+      background: var(--surface-3);
       border: 1px solid var(--border-strong);
       color: var(--text);
-      padding: 5px 9px;
-      border-radius: 5px;
+      padding: 4px 8px;
+      border-radius: var(--radius-tag);
       font-family: var(--font-mono);
-      font-size: 0.74rem;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
       white-space: nowrap;
       z-index: 10;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
     }
 
     .data-table {
       width: 100%;
       border-collapse: collapse;
-      margin-block-start: 10px;
-      font-size: 0.8rem;
+      font-size: 13px;
       font-variant-numeric: tabular-nums;
     }
 
-    .data-table th, .data-table td {
-      border: 1px solid var(--border);
-      padding: 6px 8px;
+    .data-table th,
+    .data-table td {
+      padding: 12px 12px;
       text-align: left;
+      border-block-end: 1px solid var(--border);
+      white-space: nowrap;
     }
 
     .data-table th {
-      background: var(--surface-alt);
-      font-weight: 700;
-      color: var(--text);
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .data-table tbody tr:last-child td {
+      border-block-end: 0;
     }
 
     .data-table tr.row-highlight td {
-      background: rgba(16, 185, 129, 0.1);
-      color: #a7f3d0;
-      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .data-table tr.row-highlight td:last-child {
+      color: var(--accent);
+    }
+
+    .study-footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-faint);
+      padding-block-start: 8px;
     }
 
     @media (max-width: 960px) {
       .panel-inner { grid-template-columns: 1fr; }
       .chart-grid { grid-template-columns: 1fr; }
-      .telemetry-grid { grid-template-columns: 1fr; }
+      .compare-grid { grid-template-columns: 1fr; }
+      .summary-strip { grid-template-columns: 1fr; }
+      .summary-cell { border-inline-start: 0; border-block-start: 1px solid var(--border); }
+      .summary-cell:first-child { border-block-start: 0; }
+      .bit-matrix-wrap { grid-template-columns: 1fr; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -663,51 +1019,41 @@
   <header class="app-header">
     <div class="header-top">
       <div class="brand">
-        <h1>NotStockFish — Bitboard-Masked DDA Visualizer</h1>
-        <p>IHALAS &amp; BODOLLO · Precomputed 32 KB Masks, State-Free POPCNT Pins &amp; Static Wall Pre-Baking</p>
+        <h1>NotStockFish</h1>
+        <p>Bitboard path validation and benchmark study</p>
       </div>
-      <div class="status-strip" aria-label="Verified benchmark gates">
-        <span class="stat-pill">Gate 1 Perft: <strong>100% Exact (D6 119.06M / D5 193.69M)</strong></span>
-        <span class="stat-pill">Gate 2 Oracle: <strong>1,000 / 1,000 Walled Boards</strong></span>
-        <span class="stat-pill">Startup Build: <strong>300.30 µs (32 KB)</strong></span>
-      </div>
+      <div class="header-meta">32 KB table · 100% Perft exact · 1,000 walled boards verified</div>
     </div>
 
     <div class="tabs-bar" role="tablist" aria-label="Visualizer views">
-      <button type="button" role="tab" class="tab-btn" id="tab-ray" aria-selected="true" tabindex="0">1. Ray Masks &amp; Wall Baking (A + C)</button>
-      <button type="button" role="tab" class="tab-btn" id="tab-pin" aria-selected="false" tabindex="-1">2. Popcount Pins &amp; En Passant (B)</button>
-      <button type="button" role="tab" class="tab-btn" id="tab-bench" aria-selected="false" tabindex="-1">3. Verified Java 25 Benchmarks</button>
+      <button type="button" role="tab" class="tab-btn" id="tab-ray" aria-selected="true" tabindex="0">Path race and walls</button>
+      <button type="button" role="tab" class="tab-btn" id="tab-pin" aria-selected="false" tabindex="-1">Pins and en passant</button>
+      <button type="button" role="tab" class="tab-btn" id="tab-bench" aria-selected="false" tabindex="-1">Benchmarks</button>
     </div>
   </header>
 
   <main class="main-wrap">
     <div id="live-announcer" class="sr-only" aria-live="polite"></div>
 
-    <!-- PANEL 1: Component A + C -->
+    <!-- PANEL 1: Path race and walls -->
     <section id="panel-ray" role="tabpanel" aria-labelledby="tab-ray" tabindex="0">
       <div class="panel-inner">
         <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Interactive 8×8 Ray &amp; Wall Sandbox</h2>
-              <p class="sub-caption">Click squares to inspect runtime DDA steps vs. O(1) BetweenSquareMask AND</p>
-            </div>
+          <div class="seg-bar" role="group" aria-label="Guided presenter steps">
+            <button type="button" class="seg-btn preset-btn" id="btn-preset-e3" aria-pressed="true">1. Open path</button>
+            <button type="button" class="seg-btn preset-btn" id="btn-preset-wall-e5" aria-pressed="false">2. Baked wall</button>
+            <button type="button" class="seg-btn preset-btn" id="btn-preset-walls-maze" aria-pressed="false">3. Walled maze</button>
           </div>
 
-          <div class="btn-row" role="group" aria-label="Board click mode">
-            <button type="button" class="btn mode-btn" data-mode="target" aria-pressed="true">Click = Target (D)</button>
-            <button type="button" class="btn mode-btn" data-mode="source" aria-pressed="false">Move Queen (S)</button>
-            <button type="button" class="btn mode-btn" data-mode="piece" aria-pressed="false">Toggle Blocker</button>
-            <button type="button" class="btn mode-btn" data-mode="wall" aria-pressed="false">Toggle Wall (~0ULL)</button>
-          </div>
-
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="btn-animate-dda">Animate Runtime DDA vs. O(1) AND</button>
-            <button type="button" class="btn" id="btn-preset-e3">Worked Example (e3 → e8)</button>
-            <button type="button" class="btn" id="btn-preset-wall-e5">Wall on e5 (~0ULL)</button>
-            <button type="button" class="btn" id="btn-preset-walls-10">10% Walls (6)</button>
-            <button type="button" class="btn" id="btn-preset-walls-20">20% Walls (13)</button>
-            <button type="button" class="btn btn-danger" id="btn-reset-ray">Reset</button>
+          <div class="action-row">
+            <button type="button" class="btn btn-primary" id="btn-animate-dda">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span>Compare old vs. new</span>
+            </button>
+            <button type="button" class="btn btn-ghost" id="btn-reset-ray">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Reset</span>
+            </button>
           </div>
 
           <div class="board-frame">
@@ -720,97 +1066,116 @@
             </div>
           </div>
 
-          <div class="board-footer">
+          <div class="board-tools">
             <div class="legend">
-              <span class="legend-item"><span class="swatch" style="background:#0284c7"></span>Source S</span>
-              <span class="legend-item"><span class="swatch" style="background:#10b981"></span>Clear Mask</span>
-              <span class="legend-item"><span class="swatch" style="background:#f59e0b"></span>DDA Step</span>
-              <span class="legend-item"><span class="swatch" style="background:#ef4444"></span>Blocked / ~0ULL</span>
-              <span class="legend-item"><span class="swatch" style="background:#2d333b"></span>Wall</span>
+              <span class="legend-item"><span class="dot" style="background:var(--text)"></span>Queen (S)</span>
+              <span class="legend-item"><span class="dot" style="background:var(--accent)"></span>Clear path</span>
+              <span class="legend-item"><span class="dot" style="background:var(--step)"></span>DDA step</span>
+              <span class="legend-item"><span class="dot" style="background:var(--danger)"></span>Wall or blocker</span>
             </div>
-            <label>
-              <input type="checkbox" id="chk-show-indices" checked> Show bit indices (0–63)
-            </label>
+
+            <div class="tool-row">
+              <div class="mode-group" role="group" aria-label="Click action on board">
+                <button type="button" class="seg-btn mode-btn" data-mode="target" aria-pressed="true">Target</button>
+                <button type="button" class="seg-btn mode-btn" data-mode="source" aria-pressed="false">Move Queen</button>
+                <button type="button" class="seg-btn mode-btn" data-mode="piece" aria-pressed="false">Add blocker</button>
+                <button type="button" class="seg-btn mode-btn" data-mode="wall" aria-pressed="false">Toggle wall</button>
+              </div>
+
+              <label class="idx-toggle">
+                <input type="checkbox" id="chk-show-indices">
+                <span>Show bit indices (0–63)</span>
+              </label>
+            </div>
           </div>
         </div>
 
         <div class="panel-stack">
           <div class="card">
             <div class="card-header">
-              <div>
-                <h2 class="card-title">Live Path Validation Telemetry</h2>
-                <p id="ray-pair-subtitle" class="sub-caption">Evaluating Queen trajectory e3 (20) → e8 (60)</p>
+              <div class="keycap-pair" aria-label="Selected path">
+                <span class="keycap" id="lbl-s-name">e3</span>
+                <span aria-hidden="true">→</span>
+                <span class="keycap" id="lbl-d-name">e8</span>
               </div>
-              <span id="ray-verdict-badge" class="badge clear">CLEAR (== 0ULL)</span>
+              <span id="ray-verdict-badge" class="status-tag is-clear">
+                <span class="dot" aria-hidden="true"></span>
+                <span id="ray-verdict-text">Path clear</span>
+              </span>
             </div>
 
-            <div class="telemetry-grid">
-              <div class="metric-box is-slow">
-                <div class="metric-label">Engine B: Runtime Integer DDA</div>
-                <div id="dda-metric-val" class="metric-val amber">4 loop steps</div>
-                <div id="dda-metric-sub" class="metric-sub">Vector (0, +1) · 4 occupancy + wall branches (~30.51 ns/q)</div>
-              </div>
-              <div class="metric-box is-fast">
-                <div class="metric-label">Engine C: Precomputed Masked DDA</div>
-                <div id="mask-metric-val" class="metric-val green">1 bitwise AND</div>
-                <div id="mask-metric-sub" class="metric-sub">0 loops · 0 runtime wall branches (~2.61 ns/q · 11.69x faster)</div>
-              </div>
-            </div>
+            <p id="ray-plain-lead" class="plain-lead"></p>
 
-            <div class="eq-list">
-              <div class="eq-row">
-                <span class="eq-name">AxisType[<span id="lbl-s-idx">20</span>][<span id="lbl-d-idx">60</span>]</span>
-                <span id="val-axis-type" class="eq-hex">1 (Orthogonal · k = 4 intermediate)</span>
+            <div class="compare-grid">
+              <div class="compare-box">
+                <div class="compare-label">Old way · Runtime DDA</div>
+                <div id="dda-metric-val" class="compare-val">4 loop steps</div>
+                <div id="dda-metric-sub" class="compare-sub">Checks each square and wall one by one · ~30.5 ns/query</div>
               </div>
-              <div class="eq-row">
-                <span class="eq-name">BetweenSquareMask[S][D]</span>
-                <span id="val-between-hex" class="eq-hex">0x0010101010000000</span>
-              </div>
-              <div class="eq-row">
-                <span class="eq-name">GlobalOccupancy (Pieces | WallMask)</span>
-                <span id="val-occ-hex" class="eq-hex">0x0000000000100000</span>
-              </div>
-              <div class="eq-row">
-                <span class="eq-name">Obstruction = Mask &amp; GlobalOccupancy</span>
-                <span id="val-and-hex" class="eq-hex clear">0x0000000000000000</span>
-              </div>
-            </div>
-
-            <div class="bit-matrix-wrap">
-              <div>
-                <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px;font-family:var(--font-mono)">64-Bit Register View</div>
-                <div id="mini-bit-grid" class="mini-bits" aria-hidden="true"></div>
-              </div>
-              <div>
-                <div style="font-weight:700;font-size:0.86rem;margin-bottom:4px">Algorithm 1 &amp; Wall Pre-Baking Note</div>
-                <p id="ray-explanation" style="margin:0;font-size:0.82rem;color:var(--text-muted)"></p>
+              <div class="compare-box is-engine-c">
+                <div class="compare-label">Your way · Engine C</div>
+                <div id="mask-metric-val" class="compare-val">1 bitwise AND</div>
+                <div id="mask-metric-sub" class="compare-sub">Zero loops and zero wall branches · ~2.6 ns/query · 11.7× faster</div>
               </div>
             </div>
           </div>
+
+          <details class="tech-drawer">
+            <summary>
+              <span>Under the hood: 64-bit hex masks and register view</span>
+              <svg class="icon-svg chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="drawer-body">
+              <div class="eq-list">
+                <div class="eq-row">
+                  <span class="eq-name">AxisType[<span id="lbl-s-idx">20</span>][<span id="lbl-d-idx">60</span>]</span>
+                  <span id="val-axis-type" class="eq-hex">1 (Orthogonal · k = 4 intermediate)</span>
+                </div>
+                <div class="eq-row">
+                  <span class="eq-name">BetweenSquareMask[S][D]</span>
+                  <span id="val-between-hex" class="eq-hex">0x0010101010000000</span>
+                </div>
+                <div class="eq-row">
+                  <span class="eq-name">GlobalOccupancy (Pieces | WallMask)</span>
+                  <span id="val-occ-hex" class="eq-hex">0x0000000000100000</span>
+                </div>
+                <div class="eq-row">
+                  <span class="eq-name">Obstruction = Mask &amp; GlobalOccupancy</span>
+                  <span id="val-and-hex" class="eq-hex is-clear">0x0000000000000000</span>
+                </div>
+              </div>
+
+              <div class="bit-matrix-wrap">
+                <div>
+                  <div class="mini-title">64-bit register view</div>
+                  <div id="mini-bit-grid" class="mini-bits" aria-hidden="true"></div>
+                </div>
+                <div>
+                  <p id="ray-explanation" class="drawer-note"></p>
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
       </div>
     </section>
 
-    <!-- PANEL 2: Component B -->
+    <!-- PANEL 2: Pins and en passant -->
     <section id="panel-pin" role="tabpanel" aria-labelledby="tab-pin" hidden tabindex="0">
       <div class="panel-inner">
         <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">State-Free Popcount Pin &amp; En Passant Inspector</h2>
-              <p class="sub-caption">Zero trial make/unmake state writes (Algorithm 2)</p>
-            </div>
+          <div class="seg-bar" role="group" aria-label="Pin scenario presets">
+            <button type="button" class="seg-btn pin-preset-btn" data-scenario="ep" aria-pressed="true">En passant trap</button>
+            <button type="button" class="seg-btn pin-preset-btn" data-scenario="pin" aria-pressed="false">Rook pin</button>
+            <button type="button" class="seg-btn pin-preset-btn" data-scenario="knight" aria-pressed="false">Pinned knight</button>
+            <button type="button" class="seg-btn pin-preset-btn" data-scenario="wallpin" aria-pressed="false">Wall shield</button>
           </div>
 
-          <div class="btn-row" role="group" aria-label="Pin scenario presets">
-            <button type="button" class="btn pin-preset-btn" data-scenario="ep" aria-pressed="true">Horizontal En Passant Trap (Pos 3)</button>
-            <button type="button" class="btn pin-preset-btn" data-scenario="pin" aria-pressed="false">Absolute Pin (Rook on e8)</button>
-            <button type="button" class="btn pin-preset-btn" data-scenario="knight" aria-pressed="false">Pinned Knight Auto-Zero</button>
-            <button type="button" class="btn pin-preset-btn" data-scenario="wallpin" aria-pressed="false">Wall-Shielded Slider (~0ULL)</button>
-          </div>
-
-          <div class="btn-row" id="ep-action-row">
-            <button type="button" class="btn btn-amber" id="btn-sim-ep">Simulate b5×c6 En Passant (Stage 5)</button>
+          <div class="action-row" id="ep-action-row">
+            <button type="button" class="btn btn-primary" id="btn-sim-ep">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span id="btn-sim-ep-label">Test b5×c6 en passant</span>
+            </button>
           </div>
 
           <div class="board-frame">
@@ -823,25 +1188,51 @@
             </div>
           </div>
 
-          <div class="board-footer">
+          <div class="board-tools">
             <div class="legend">
-              <span class="legend-item"><span class="swatch" style="background:#f59e0b"></span>Pinned Piece</span>
-              <span class="legend-item"><span class="swatch" style="background:#10b981"></span>Pin Ray / Legal Target</span>
-              <span class="legend-item"><span class="swatch" style="background:#ef4444"></span>Illegal / Check Ray</span>
+              <span class="legend-item"><span class="dot" style="background:var(--step)"></span>Pinned piece</span>
+              <span class="legend-item"><span class="dot" style="background:var(--accent)"></span>Pin ray or legal target</span>
+              <span class="legend-item"><span class="dot" style="background:var(--danger)"></span>Illegal or check ray</span>
+            </div>
+
+            <div class="tool-row">
+              <span class="sub-caption" style="margin:0">Zero temporary board edits needed</span>
+              <label class="idx-toggle">
+                <input type="checkbox" id="chk-pin-indices">
+                <span>Show bit indices (0–63)</span>
+              </label>
             </div>
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 id="pin-scenario-title" class="card-title">Horizontal En Passant Double-Pawn Anomaly</h2>
-              <p id="pin-scenario-sub" class="sub-caption">King a5(32), White Pawn b5(33), Black Pawn c5(34), Black Rook h5(39)</p>
+        <div class="panel-stack">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 id="pin-scenario-title" class="card-title">Horizontal en passant trap</h2>
+                <p id="pin-scenario-sub" class="sub-caption"></p>
+              </div>
+              <span id="pin-status-badge" class="status-tag is-blocked">
+                <span class="dot" aria-hidden="true"></span>
+                <span id="pin-status-text">Trap active</span>
+              </span>
             </div>
-            <span id="pin-status-badge" class="badge blocked">STAGE 5 GUARD ACTIVE</span>
+
+            <p id="pin-plain-lead" class="plain-lead"></p>
+
+            <div id="pin-timeline" class="timeline-list"></div>
           </div>
 
-          <div id="pin-stages" class="stage-list"></div>
+          <details class="tech-drawer">
+            <summary>
+              <span>Show exact bitboard math (Algorithm 2)</span>
+              <svg class="icon-svg chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="drawer-body">
+              <div id="pin-eq-list" class="eq-list"></div>
+              <p id="pin-tech-note" class="drawer-note"></p>
+            </div>
+          </details>
         </div>
       </div>
     </section>
@@ -849,62 +1240,83 @@
     <!-- PANEL 3: Benchmarks -->
     <section id="panel-bench" role="tabpanel" aria-labelledby="tab-bench" hidden tabindex="0">
       <div class="panel-stack">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Empirical Java 25 Benchmarks (Intel Core i5-1135G7 · Windows 11 x64)</h2>
-              <p class="sub-caption">All data loaded verbatim from results/benchmark_results.json (3 JIT warmups + 10 runs; 1,000 walled differential oracle passed)</p>
-            </div>
-            <button type="button" class="btn" id="btn-toggle-bulk" aria-pressed="false">Show Bulk-Counted Engine C (85–114 MN/s)</button>
+        <div class="summary-strip" aria-label="Headline benchmark results">
+          <div class="summary-cell is-primary">
+            <div class="summary-num">1.92× – 2.08×</div>
+            <div class="summary-desc">Faster full chess search vs. Runtime DDA</div>
           </div>
-
-          <div class="chart-grid">
-            <figure class="card chart-card-full" style="background:var(--surface-alt)">
-              <figcaption style="margin:0 0 8px;color:var(--text);font-weight:700;font-size:0.9rem">
-                Chart 1 (RQ1 &amp; RQ2): Canonical Perft Throughput Across 5 Engine Variants (Depth-0 Non-Bulk Fairness Mode)
-              </figcaption>
-              <div class="svg-host" id="chart-perft"></div>
-              <figcaption>
-                Hover any bar for exact mean ± SD MN/s. Engine C outperforms Runtime DDA (B) by 1.92x–2.08x and isolates +21.8% to +42.0% gain from Component B over C0 (Mask + Make/Unmake).
-              </figcaption>
-            </figure>
-
-            <figure class="card" style="background:var(--surface-alt)">
-              <figcaption style="margin:0 0 8px;color:var(--text);font-weight:700;font-size:0.9rem">
-                Chart 2 (RQ1 &amp; RQ3): Isolated Path Check Latency (ns/query)
-              </figcaption>
-              <div class="svg-host" id="chart-iso"></div>
-              <figcaption>
-                10M aligned (S, D) queries per density. Engine C stays flat at 2.45–2.88 ns/q (9.33x–11.69x faster than Runtime DDA).
-              </figcaption>
-            </figure>
-
-            <figure class="card" style="background:var(--surface-alt)">
-              <figcaption style="margin:0 0 8px;color:var(--text);font-weight:700;font-size:0.9rem">
-                Chart 3 (RQ3): Walled 8×8 Depth-3 Perft Scaling (0%–20% Walls)
-              </figcaption>
-              <div class="svg-host" id="chart-walled"></div>
-              <figcaption>
-                250 randomized boards per density. Engine C sustains 1.74x–2.22x throughput lead over Engine B across all obstacle densities.
-              </figcaption>
-            </figure>
+          <div class="summary-cell">
+            <div class="summary-num">9.33× – 11.69×</div>
+            <div class="summary-desc">Faster single path check (2.45–2.88 ns/query)</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-num">1,000 / 1,000</div>
+            <div class="summary-desc">Walled boards matched oracle with zero errors</div>
           </div>
         </div>
 
         <div class="card">
-          <h2 class="card-title">Complete Verified Dataset Summary</h2>
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Engine Mode</th>
-                <th scope="col">Start Pos D5 (4.87M)</th>
-                <th scope="col">Kiwipete D4 (4.09M)</th>
-                <th scope="col">Pos 3 Pin/EP D5 (674K)</th>
-                <th scope="col">Speedup vs. Runtime DDA (B)</th>
-              </tr>
-            </thead>
-            <tbody id="bench-table-body"></tbody>
-          </table>
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Full chess search throughput across 5 engines (MN/s)</h2>
+              <p class="sub-caption">Canonical Depth-0 Perft throughput from Java 25 benchmark runs (higher is better)</p>
+            </div>
+            <button type="button" class="btn btn-quiet" id="btn-toggle-bulk" aria-pressed="false">Show bulk-counted Engine C (85–114 MN/s)</button>
+          </div>
+
+          <figure>
+            <div class="svg-host" id="chart-perft"></div>
+            <figcaption class="fig-note">
+              Hover any bar for exact mean ± SD MN/s. Neutral bars show baselines and ablations; emerald marks Engine C (1.92×–2.08× faster than Runtime DDA, with +21.8% to +42.0% from state-free POPCNT pin detection).
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="chart-grid">
+          <figure class="card">
+            <div class="fig-title">Single path check latency (ns/query, lower is better)</div>
+            <p class="sub-caption" style="margin-block-end:12px">10M aligned queries per wall density</p>
+            <div class="svg-host" id="chart-iso"></div>
+            <figcaption class="fig-note">
+              Engine C holds flat at 2.45–2.88 ns/query while Runtime DDA spends 24.93–30.51 ns/query.
+            </figcaption>
+          </figure>
+
+          <figure class="card">
+            <div class="fig-title">Walled board search throughput (0%–20% walls, MN/s)</div>
+            <p class="sub-caption" style="margin-block-end:12px">250 randomized boards per density at Depth 3</p>
+            <div class="svg-host" id="chart-walled"></div>
+            <figcaption class="fig-note">
+              Static wall pre-baking preserves a 1.74×–2.22× lead over Runtime DDA as obstacles rise.
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Complete verified dataset summary</h2>
+              <p class="sub-caption">Measured verbatim from results/benchmark_results.json (3 JIT warmups + 10 runs)</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Engine mode</th>
+                  <th scope="col">Start Pos D5 (4.87M)</th>
+                  <th scope="col">Kiwipete D4 (4.09M)</th>
+                  <th scope="col">Pos 3 Pin/EP D5 (674K)</th>
+                  <th scope="col">Speedup vs. Runtime DDA</th>
+                </tr>
+              </thead>
+              <tbody id="bench-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="study-footer">
+          NotStockFish · IHALAS &amp; BODOLLO · Verified on Java 25 HotSpot C2 (Intel Core i5-1135G7, 3 warmups + 10 runs)
         </div>
       </div>
     </section>
@@ -1011,13 +1423,41 @@
       return arr;
     })();
 
+    // =========================================================================
+    // Crisp Flat Inline SVG Chess Pieces & Wall Tile
+    // =========================================================================
+    const PIECE_SHAPES = {
+      K: '<path d="M22.5 11.6V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0"/>',
+      Q: '<circle cx="6" cy="12" r="2.3"/><circle cx="14" cy="9" r="2.3"/><circle cx="22.5" cy="8" r="2.3"/><circle cx="31" cy="9" r="2.3"/><circle cx="39" cy="12" r="2.3"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-13.5V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/>',
+      R: '<path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23"/>',
+      B: '<path d="M9 36c3.4-1 10.1.4 13.5-2 3.4 2.4 10.1 1 13.5 2 0 0 1.6.5 3 2-.7 1-1.6 1-3 .5-3.4-1-10.1.5-13.5-1-3.4 1.5-10.1 0-13.5 1-1.4.5-2.3.5-3-.5 1.4-2 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.4"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5"/>',
+      N: '<path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path d="M24 18c.4 2.9-5.5 7.4-8 9-3 2-2.8 4.3-5 4-1-.9 1.4-3 0-3-1 0 .2 1.2-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.9-1.9 2-3.5c-.7-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.8-2 2.5-3c1 0 1 3 1 3"/>',
+      P: '<path d="M22.5 9c-2.2 0-4 1.8-4 4 0 .9.3 1.7.8 2.4-1.9 1.1-3.3 3.2-3.3 5.6 0 2 1 3.8 2.4 5-3 1-7.4 5.5-7.4 13.5h23c0-8-4.4-12.5-7.4-13.5 1.4-1.2 2.4-3 2.4-5 0-2.4-1.4-4.5-3.3-5.6.5-.7.8-1.5.8-2.4 0-2.2-1.8-4-4-4z"/>'
+    };
+
+    function pieceSvg(code) {
+      const side = code[0];
+      const kind = code[1];
+      const fill = side === "w" ? "#f7f3eb" : "#1c1916";
+      const stroke = side === "w" ? "#241f1a" : "#c9bfb0";
+      return `<svg viewBox="0 0 45 45" aria-hidden="true"><g fill="${fill}" stroke="${stroke}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${PIECE_SHAPES[kind]}</g></svg>`;
+    }
+
+    function wallSvg() {
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#8a847a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="3" y1="14.5" x2="21" y2="14.5"/><line x1="9" y1="4" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="14.5"/><line x1="9" y1="14.5" x2="9" y2="20"/></g></svg>`;
+    }
+
+    function keycapHtml(sqText) {
+      return `<span class="keycap">${sqText}</span>`;
+    }
+
     function announce(msg) {
       const el = document.getElementById("live-announcer");
       if (el) el.textContent = msg;
     }
 
     // =========================================================================
-    // Accessible Tablist Controller (Follows selection-follows-focus pattern)
+    // Accessible Tablist Controller
     // =========================================================================
     const tabButtons = Array.from(document.querySelectorAll('[role="tab"]'));
     const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
@@ -1051,7 +1491,7 @@
     });
 
     // =========================================================================
-    // PANEL 1: Interactive 8x8 Ray Masks & Static Wall Pre-Baking
+    // PANEL 1: Path race and walls
     // =========================================================================
     const rayState = {
       sourceSq: 20, // e3
@@ -1059,12 +1499,19 @@
       pieceOcc: 0n,
       wallMask: 0n,
       mode: "target",
-      showIdx: true,
+      preset: "open",
+      showIdx: false,
       animSteps: [],
       animStepIdx: -1,
       animTimer: null,
       table: compileBetweenTable(0n)
     };
+
+    function setActivePresetBtn(id) {
+      document.querySelectorAll(".preset-btn").forEach((b) => {
+        b.setAttribute("aria-pressed", String(b.id === id));
+      });
+    }
 
     function stopRayAnim() {
       if (rayState.animTimer) {
@@ -1120,7 +1567,6 @@
       const ddaInfo = computeDDASteps(s, d);
       const activeStepSq = rayState.animStepIdx >= 0 ? rayState.animSteps[rayState.animStepIdx] : -1;
 
-      // Render 8x8 board (rank 7 down to 0, file 0..7)
       for (let r = 7; r >= 0; r--) {
         for (let f = 0; f < 8; f++) {
           const sq = (r << 3) | f;
@@ -1138,11 +1584,11 @@
 
           if (hasWall) {
             btn.classList.add("is-wall");
-            btn.textContent = "WALL";
+            btn.innerHTML = wallSvg();
           } else if (isSrc) {
-            btn.textContent = "♕";
+            btn.innerHTML = pieceSvg("wQ");
           } else if (hasPiece) {
-            btn.textContent = "♟";
+            btn.innerHTML = pieceSvg("bP");
           }
 
           if (isSrc) btn.classList.add("is-source");
@@ -1172,61 +1618,85 @@
             btn.appendChild(tg);
           }
 
-          btn.setAttribute("aria-label", `Square ${sqName(sq)} index ${sq}${isSrc ? " Queen Source" : ""}${isDst ? " Target" : ""}${hasWall ? " Impassable Wall" : ""}${hasPiece ? " Piece Blocker" : ""}`);
+          btn.setAttribute("aria-label", `Square ${sqName(sq)}${isSrc ? " Queen source" : ""}${isDst ? " target" : ""}${hasWall ? " wall" : ""}${hasPiece ? " blocker piece" : ""}`);
           btn.addEventListener("click", () => handleRaySquareClick(sq));
           boardEl.appendChild(btn);
         }
       }
 
-      // Telemetry text
+      // Header keycaps & status
+      document.getElementById("lbl-s-name").textContent = sqName(s);
+      document.getElementById("lbl-d-name").textContent = sqName(d);
+
+      const badge = document.getElementById("ray-verdict-badge");
+      const badgeText = document.getElementById("ray-verdict-text");
+      if (axisVal === 0) {
+        badge.className = "status-tag is-step";
+        badgeText.textContent = "Not aligned";
+      } else if (isClear) {
+        badge.className = "status-tag is-clear";
+        badgeText.textContent = "Path clear";
+      } else if (wallBlocked) {
+        badge.className = "status-tag is-blocked";
+        badgeText.textContent = "Blocked by wall";
+      } else {
+        badge.className = "status-tag is-blocked";
+        badgeText.textContent = "Blocked by piece";
+      }
+
+      // Plain-English lead sentence (supports live animation step narration)
+      const leadEl = document.getElementById("ray-plain-lead");
+      if (activeStepSq >= 0) {
+        leadEl.innerHTML = `Old loop is checking ${keycapHtml(sqName(activeStepSq))} (step ${rayState.animStepIdx + 1} of ${rayState.animSteps.length}), while Engine C already finished in 1 operation.`;
+      } else if (axisVal === 0) {
+        leadEl.innerHTML = `${keycapHtml(sqName(s))} and ${keycapHtml(sqName(d))} do not share a row, column, or diagonal, so both engines reject this target right away.`;
+      } else if (wallBlocked) {
+        const hitText = ddaInfo.hitSq >= 0 ? `the static wall on ${keycapHtml(sqName(ddaInfo.hitSq))}` : `a wall on the endpoint`;
+        leadEl.innerHTML = `A permanent wall blocks the slide from ${keycapHtml(sqName(s))} to ${keycapHtml(sqName(d))}. Engine C baked ${hitText} into memory before the game started, so it skips the move in 1 lookup without checking a wall array.`;
+      } else if (isClear) {
+        if (ddaInfo.intermediates.length === 0) {
+          leadEl.innerHTML = `${keycapHtml(sqName(d))} is right next to ${keycapHtml(sqName(s))}, so there are zero squares between them.`;
+        } else {
+          leadEl.innerHTML = `The old loop walks all ${ddaInfo.intermediates.length} squares from ${keycapHtml(sqName(s))} to ${keycapHtml(sqName(d))} one by one. Engine C checks the entire line in a single operation.`;
+        }
+      } else {
+        leadEl.innerHTML = `A piece on ${keycapHtml(sqName(ddaInfo.hitSq))} blocks the path. The old loop stops after ${ddaInfo.runtimeSteps} step${ddaInfo.runtimeSteps === 1 ? "" : "s"}, while Engine C spots the collision in 1 bitwise check.`;
+      }
+
+      // Side-by-side comparison boxes
+      const wallCount = popcount64(rayState.wallMask);
+      const ddaNs = wallCount ? BENCH_DATA.isoNs[Math.min(4, Math.round(wallCount / 3))].B.toFixed(1) : "30.5";
+      document.getElementById("dda-metric-val").textContent =
+        axisVal === 0 ? "0 steps (rejected)" : `${ddaInfo.runtimeSteps} loop step${ddaInfo.runtimeSteps === 1 ? "" : "s"}`;
+      document.getElementById("dda-metric-sub").textContent =
+        axisVal === 0
+          ? "Alignment check fails before stepping"
+          : `Step (${ddaInfo.sx}, ${ddaInfo.sy}) · ${ddaInfo.runtimeSteps} square + wall reads · ~${ddaNs} ns/query`;
+
+      document.getElementById("mask-metric-val").textContent =
+        axisVal === 0 ? "1 table check" : "1 bitwise AND";
+      document.getElementById("mask-metric-sub").textContent =
+        wallBlocked
+          ? "Zero loops and zero wall branches · wall pre-baked to ~0ULL · ~2.6 ns/query"
+          : "Zero loops and zero wall branches · ~2.6 ns/query · 11.7× faster";
+
+      // Collapsible Hex Telemetry Drawer
       document.getElementById("lbl-s-idx").textContent = String(s);
       document.getElementById("lbl-d-idx").textContent = String(d);
-      document.getElementById("ray-pair-subtitle").textContent =
-        `Evaluating Queen trajectory ${sqName(s)} (${s}) → ${sqName(d)} (${d})`;
-
       const axisName = axisVal === 0 ? "0 (Unaligned)" : axisVal === 1 ? "1 (Orthogonal)" : "2 (Diagonal)";
       document.getElementById("val-axis-type").textContent =
         `${axisName} · k = ${ddaInfo.intermediates.length} intermediate`;
 
       const betweenEl = document.getElementById("val-between-hex");
       betweenEl.textContent = wallBlocked ? `${toHex64(betweenMask)} (~0ULL)` : toHex64(betweenMask);
-      betweenEl.className = "eq-hex" + (wallBlocked ? " sentinel" : "");
+      betweenEl.className = "eq-hex" + (wallBlocked ? " is-danger" : "");
 
       document.getElementById("val-occ-hex").textContent = toHex64(globalOcc);
 
       const andEl = document.getElementById("val-and-hex");
       andEl.textContent = toHex64(obstruction);
-      andEl.className = "eq-hex " + (isClear ? "clear" : "sentinel");
+      andEl.className = "eq-hex " + (isClear ? "is-clear" : "is-danger");
 
-      const badge = document.getElementById("ray-verdict-badge");
-      if (axisVal === 0) {
-        badge.className = "badge unaligned";
-        badge.textContent = "UNALIGNED (AxisType == 0)";
-      } else if (isClear) {
-        badge.className = "badge clear";
-        badge.textContent = "CLEAR (== 0ULL)";
-      } else if (wallBlocked) {
-        badge.className = "badge blocked";
-        badge.textContent = "WALL PRE-BAKED (~0ULL)";
-      } else {
-        badge.className = "badge blocked";
-        badge.textContent = "OBSTRUCTED (!= 0ULL)";
-      }
-
-      const wallCount = popcount64(rayState.wallMask);
-      document.getElementById("dda-metric-val").textContent =
-        axisVal === 0 ? "0 steps (rejected)" : `${ddaInfo.runtimeSteps} loop step${ddaInfo.runtimeSteps === 1 ? "" : "s"}`;
-      document.getElementById("dda-metric-sub").textContent =
-        axisVal === 0
-          ? "Coordinate delta alignment failed before stepping"
-          : `Step (${ddaInfo.sx}, ${ddaInfo.sy}) · ${ddaInfo.runtimeSteps} memory reads + wall branches (~${wallCount ? BENCH_DATA.isoNs[Math.min(4, Math.round(wallCount / 3))].B.toFixed(2) : "30.51"} ns/q)`;
-
-      document.getElementById("mask-metric-val").textContent =
-        axisVal === 0 ? "1 byte check" : "1 bitwise AND";
-      document.getElementById("mask-metric-sub").textContent =
-        `0 loops · 0 runtime wall branches · ~2.61 ns/q (${wallBlocked ? "WallMask pre-baked to ~0ULL" : "L1d resident"})`;
-
-      // Mini 64-bit register display
       const mini = document.getElementById("mini-bit-grid");
       mini.innerHTML = "";
       for (let r = 7; r >= 0; r--) {
@@ -1255,15 +1725,15 @@
 
       const exp = document.getElementById("ray-explanation");
       if (axisVal === 0) {
-        exp.textContent = "S and D are not aligned along any rank, file, or diagonal, so AxisType[S][D] == 0 rejects the candidate immediately.";
+        exp.textContent = "S and D do not share a line, so AxisType[S][D] == 0 rejects the candidate before reading any mask.";
       } else if (wallBlocked) {
-        exp.textContent = "Static WallMask hit detected during Algorithm 1 pre-baking: BetweenSquareMask[S][D] stores ~0ULL, guaranteeing (Mask & GlobalOccupancy) != 0 in O(1) without runtime wall checks.";
+        exp.textContent = "Static WallMask hit during startup pre-baking: BetweenSquareMask[S][D] holds ~0ULL, guaranteeing (Mask & GlobalOccupancy) ≠ 0ULL with zero runtime wall branches.";
       } else if (isClear) {
         exp.textContent = ddaInfo.intermediates.length === 0
-          ? "Adjacent square: BetweenSquareMask is 0ULL while AxisType != 0 separates adjacency from unaligned squares."
+          ? "Adjacent square: BetweenSquareMask is 0ULL while AxisType ≠ 0 separates adjacency from unaligned squares."
           : `All ${ddaInfo.intermediates.length} intermediate squares clear simultaneously in one 64-bit AND instruction.`;
       } else {
-        exp.textContent = `Blocker bit at ${sqName(ddaInfo.hitSq)} collides with BetweenSquareMask[S][D], producing a non-zero intersection in one instruction.`;
+        exp.textContent = `Blocker bit at ${sqName(ddaInfo.hitSq)} collides with BetweenSquareMask[S][D], producing a non-zero mask intersection in one instruction.`;
       }
     }
 
@@ -1301,10 +1771,16 @@
       });
     });
 
-    document.getElementById("chk-show-indices").addEventListener("change", (e) => {
-      rayState.showIdx = e.target.checked;
+    const syncShowIdx = (val) => {
+      rayState.showIdx = val;
+      document.getElementById("chk-show-indices").checked = val;
+      document.getElementById("chk-pin-indices").checked = val;
       renderRayView();
-    });
+      renderPinView();
+    };
+
+    document.getElementById("chk-show-indices").addEventListener("change", (e) => syncShowIdx(e.target.checked));
+    document.getElementById("chk-pin-indices").addEventListener("change", (e) => syncShowIdx(e.target.checked));
 
     document.getElementById("btn-animate-dda").addEventListener("click", () => {
       stopRayAnim();
@@ -1331,22 +1807,27 @@
         if (rayState.animStepIdx + 1 >= rayState.animSteps.length) {
           clearInterval(rayState.animTimer);
           rayState.animTimer = null;
+          renderRayView();
         } else {
           rayState.animStepIdx++;
           renderRayView();
         }
-      }, 280);
+      }, 320);
     });
 
-    document.getElementById("btn-preset-e3").addEventListener("click", () => {
+    function loadOpenPathPreset() {
       stopRayAnim();
       rayState.sourceSq = 20;
       rayState.targetSq = 60;
       rayState.pieceOcc = 0n;
       rayState.wallMask = 0n;
       rayState.table = compileBetweenTable(0n);
+      setActivePresetBtn("btn-preset-e3");
       renderRayView();
-    });
+    }
+
+    document.getElementById("btn-preset-e3").addEventListener("click", loadOpenPathPreset);
+    document.getElementById("btn-reset-ray").addEventListener("click", loadOpenPathPreset);
 
     document.getElementById("btn-preset-wall-e5").addEventListener("click", () => {
       stopRayAnim();
@@ -1355,6 +1836,7 @@
       rayState.pieceOcc = 0n;
       rayState.wallMask = 1n << 36n; // e5
       rayState.table = compileBetweenTable(rayState.wallMask);
+      setActivePresetBtn("btn-preset-wall-e5");
       renderRayView();
     });
 
@@ -1375,23 +1857,14 @@
       rayState.wallMask = wm;
       rayState.pieceOcc &= ~wm;
       rayState.table = compileBetweenTable(wm);
+      setActivePresetBtn("btn-preset-walls-maze");
       renderRayView();
     }
 
-    document.getElementById("btn-preset-walls-10").addEventListener("click", () => placeRandomWalls(6));
-    document.getElementById("btn-preset-walls-20").addEventListener("click", () => placeRandomWalls(13));
-    document.getElementById("btn-reset-ray").addEventListener("click", () => {
-      stopRayAnim();
-      rayState.sourceSq = 20;
-      rayState.targetSq = 60;
-      rayState.pieceOcc = 0n;
-      rayState.wallMask = 0n;
-      rayState.table = compileBetweenTable(0n);
-      renderRayView();
-    });
+    document.getElementById("btn-preset-walls-maze").addEventListener("click", () => placeRandomWalls(10));
 
     // =========================================================================
-    // PANEL 2: Popcount Pin Resolution & Horizontal En Passant Inspector
+    // PANEL 2: Pins and en passant
     // =========================================================================
     const pinState = {
       scenario: "ep",
@@ -1400,29 +1873,35 @@
 
     function renderPinView() {
       const boardEl = document.getElementById("pin-board");
-      const stagesEl = document.getElementById("pin-stages");
+      const timelineEl = document.getElementById("pin-timeline");
+      const eqListEl = document.getElementById("pin-eq-list");
       const epRow = document.getElementById("ep-action-row");
       boardEl.innerHTML = "";
-      stagesEl.innerHTML = "";
+      timelineEl.innerHTML = "";
+      eqListEl.innerHTML = "";
 
       const tbl = compileBetweenTable(pinState.scenario === "wallpin" ? (1n << 28n) : 0n);
       let kingSq = 4, sniperSq = 60, pinnedSq = -1, wallSq = -1;
-      let pieces = new Map();
+      const pieces = new Map();
       let rayMask = 0n, legalMask = 0n, epTargetSq = -1, epIllegal = false;
+
+      const badge = document.getElementById("pin-status-badge");
+      const badgeText = document.getElementById("pin-status-text");
+      const leadEl = document.getElementById("pin-plain-lead");
+      const techNoteEl = document.getElementById("pin-tech-note");
 
       if (pinState.scenario === "ep") {
         epRow.hidden = false;
         kingSq = 32; // a5
         sniperSq = 39; // h5
-        const wpSq = 33, bpSq = 34; // b5, c5
         epTargetSq = 42; // c6
-        pieces.set(32, "♔");
-        pieces.set(39, "♜");
+        pieces.set(32, "wK");
+        pieces.set(39, "bR");
         if (!pinState.simEpCaptured) {
-          pieces.set(33, "♙");
-          pieces.set(34, "♟");
+          pieces.set(33, "wP");
+          pieces.set(34, "bP");
         } else {
-          pieces.set(42, "♙");
+          pieces.set(42, "wP");
           epIllegal = true;
         }
         const bmask = tbl.between[(32 << 6) | 39];
@@ -1432,88 +1911,180 @@
         const postBlockers = bmask & modOcc;
         rayMask = bmask;
 
-        document.getElementById("pin-scenario-title").textContent = "Horizontal En Passant Double-Pawn Removal Guard (Pos 3)";
-        document.getElementById("pin-scenario-sub").textContent = "King a5(32), White Pawn b5(33), Black Pawn c5(34), Black Rook h5(39), EP c6(42)";
-        const badge = document.getElementById("pin-status-badge");
-        badge.className = "badge blocked";
-        badge.textContent = pinState.simEpCaptured ? "EP CAPTURE REJECTED (CHECK!)" : "STAGE 5 GUARD READY";
+        document.getElementById("pin-scenario-title").textContent = "Horizontal en passant trap";
+        document.getElementById("pin-scenario-sub").innerHTML =
+          `King ${keycapHtml("a5")} · White pawn ${keycapHtml("b5")} · Black pawn ${keycapHtml("c5")} · Black rook ${keycapHtml("h5")}`;
 
-        stagesEl.innerHTML = `
-          <div class="stage-card is-pass">
-            <div class="stage-head"><span>Stage 1 — Alignment Verification</span><span>AxisType[32][39] = 1</span></div>
-            <div>Black Rook on h5 (39) sits orthogonally on King a5 (32) rank 5.</div>
+        badge.className = pinState.simEpCaptured ? "status-tag is-blocked" : "status-tag is-step";
+        badgeText.textContent = pinState.simEpCaptured ? "Move rejected" : "Ready to test";
+
+        leadEl.innerHTML = pinState.simEpCaptured
+          ? `Capturing ${keycapHtml("b5×c6")} removes both pawns from rank 5 at once. The rook on ${keycapHtml("h5")} now sees the King on ${keycapHtml("a5")}, so Engine C blocks the move in 1 bitwise XOR check.`
+          : `Right now two pawns shield the King on rank 5, so neither looks pinned alone. Click Test b5×c6 en passant to see Engine C catch the double-pawn trap without editing board memory.`;
+
+        timelineEl.innerHTML = `
+          <div class="timeline-item">
+            <div class="step-num">1</div>
+            <div>
+              <div class="timeline-head">Spot the rook on the King's rank</div>
+              <div class="timeline-body">The Black rook on ${keycapHtml("h5")} shares row 5 with the White King on ${keycapHtml("a5")}.</div>
+            </div>
           </div>
-          <div class="stage-card is-warn">
-            <div class="stage-head"><span>Stage 2 — Baseline Blocker Count</span><span>popcount = ${popcount64(initBlockers)}</span></div>
-            <div><span class="mono-inline">blockers = ${toHex64(initBlockers)}</span> (both b5 and c5 present, so neither pawn looks singly pinned!).</div>
+          <div class="timeline-item">
+            <div class="step-num">2</div>
+            <div>
+              <div class="timeline-head">Count shields before capture: ${popcount64(initBlockers)} pieces</div>
+              <div class="timeline-body">Because both pawns stand on ${keycapHtml("b5")} and ${keycapHtml("c5")}, a standard single-pin check skips them.</div>
+            </div>
           </div>
-          <div class="stage-card ${pinState.simEpCaptured ? "is-fail" : "is-warn"}">
-            <div class="stage-head"><span>Stage 5 — ModifiedOcc Rank Check (Eq. 7)</span><span>${postBlockers === 0n ? "ILLEGAL EXPOSED CHECK" : "SIMULATED"}</span></div>
-            <div><span class="mono-inline">ModOcc = (GlobalOcc ^ (1<<33) ^ (1<<34)) | (1<<42) = ${toHex64(modOcc)}</span></div>
-            <div><span class="mono-inline">Between[32][39] &amp; ModOcc = ${toHex64(postBlockers)} == 0ULL</span> → Rank 5 is wide open from h5 to a5; b5×c6 rejected in O(1) without make/unmake.</div>
+          <div class="timeline-item">
+            <div class="step-num ${pinState.simEpCaptured ? "is-alert" : ""}">3</div>
+            <div>
+              <div class="timeline-head">${pinState.simEpCaptured ? "Exposed check caught without make/unmake" : "Test the removal in registers only"}</div>
+              <div class="timeline-body">Toggle the two pawn bits off in a temporary CPU register. Between ${keycapHtml("a5")} and ${keycapHtml("h5")} becomes zero, catching the illegal capture instantly.</div>
+            </div>
           </div>
         `;
+
+        eqListEl.innerHTML = `
+          <div class="eq-row"><span class="eq-name">Between[32][39]</span><span class="eq-hex">${toHex64(bmask)}</span></div>
+          <div class="eq-row"><span class="eq-name">Baseline blockers (popcount = ${popcount64(initBlockers)})</span><span class="eq-hex">${toHex64(initBlockers)}</span></div>
+          <div class="eq-row"><span class="eq-name">ModOcc = (GlobalOcc ^ b5 ^ c5) | c6</span><span class="eq-hex">${toHex64(modOcc)}</span></div>
+          <div class="eq-row"><span class="eq-name">Between[32][39] &amp; ModOcc</span><span class="eq-hex is-danger">${toHex64(postBlockers)} (0ULL = exposed check)</span></div>
+        `;
+        techNoteEl.textContent = "Algorithm 2 Stage 5 resolves double-pawn horizontal discovery using register XORs only, avoiding slow board make/unmake.";
       } else if (pinState.scenario === "pin") {
         epRow.hidden = true;
         kingSq = 4; pinnedSq = 28; sniperSq = 60; // e1, W Bishop e4, B Rook e8
-        pieces.set(4, "♔");
-        pieces.set(28, "♗");
-        pieces.set(60, "♜");
+        pieces.set(4, "wK");
+        pieces.set(28, "wB");
+        pieces.set(60, "bR");
         const bmask = tbl.between[(4 << 6) | 60];
         const blockers = bmask & ((1n << 4n) | (1n << 28n) | (1n << 60n));
         rayMask = bmask;
-        legalMask = 0n; // Bishop cannot move orthogonally along e-file!
+        legalMask = 0n;
 
-        document.getElementById("pin-scenario-title").textContent = "Absolute Orthogonal Pin on e4 Bishop";
-        document.getElementById("pin-scenario-sub").textContent = "King e1(4), White Bishop e4(28), Black Rook e8(60)";
-        const badge = document.getElementById("pin-status-badge");
-        badge.className = "badge clear";
-        badge.textContent = "POPCNT == 1 · PINNED";
+        document.getElementById("pin-scenario-title").textContent = "Absolute rook pin";
+        document.getElementById("pin-scenario-sub").innerHTML =
+          `King ${keycapHtml("e1")} · White bishop ${keycapHtml("e4")} · Black rook ${keycapHtml("e8")}`;
 
-        stagesEl.innerHTML = `
-          <div class="stage-card is-pass"><div class="stage-head"><span>Stage 1 — Alignment</span><span>AxisType[4][60] = 1 (Ortho)</span></div><div>Enemy Rook on e8 aligns with King on e1.</div></div>
-          <div class="stage-card is-pass"><div class="stage-head"><span>Stage 2 — Hardware POPCNT</span><span>popcount(blockers) = ${popcount64(blockers)}</span></div><div><span class="mono-inline">Between[4][60] &amp; GlobalOcc = ${toHex64(blockers)}</span></div></div>
-          <div class="stage-card is-pass"><div class="stage-head"><span>Stage 3 — Friendly Ownership</span><span>ctzll = 28 (e4)</span></div><div>Bit 28 matches FriendlyOccupancy → Bishop at e4 is absolutely pinned.</div></div>
-          <div class="stage-card is-pass"><div class="stage-head"><span>Stage 4 — Pin-Line Intersection (Eq. 6)</span><span>0 legal Bishop moves</span></div><div><span class="mono-inline">PinMask[28] = ${toHex64(bmask | (1n << 60n))}</span>. Bishop diagonal moves intersect PinMask to 0ULL.</div></div>
+        badge.className = "status-tag is-clear";
+        badgeText.textContent = "1 blocker · Pinned";
+
+        leadEl.innerHTML = `One hardware bit-count instruction sees exactly 1 friendly piece on the file between ${keycapHtml("e1")} and ${keycapHtml("e8")}. The bishop on ${keycapHtml("e4")} can only move along the e-file, which intersects with its diagonal moves to zero.`;
+
+        timelineEl.innerHTML = `
+          <div class="timeline-item">
+            <div class="step-num">1</div>
+            <div>
+              <div class="timeline-head">Rook shares file e with the King</div>
+              <div class="timeline-body">Enemy rook on ${keycapHtml("e8")} lines up straight down toward ${keycapHtml("e1")}.</div>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="step-num is-ok">2</div>
+            <div>
+              <div class="timeline-head">Hardware popcount equals ${popcount64(blockers)}</div>
+              <div class="timeline-body">Only one occupied square sits between ${keycapHtml("e1")} and ${keycapHtml("e8")}, and bit ${ctz64(blockers)} belongs to our bishop on ${keycapHtml("e4")}.</div>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="step-num is-ok">3</div>
+            <div>
+              <div class="timeline-head">Intersect with legal bishop moves</div>
+              <div class="timeline-body">Bishops only move diagonally, so keeping them inside file e leaves 0 legal squares.</div>
+            </div>
+          </div>
         `;
+
+        eqListEl.innerHTML = `
+          <div class="eq-row"><span class="eq-name">AxisType[4][60]</span><span class="eq-hex">1 (Orthogonal)</span></div>
+          <div class="eq-row"><span class="eq-name">blockers = Between[4][60] &amp; Occ</span><span class="eq-hex">${toHex64(blockers)} (popcount = ${popcount64(blockers)}, ctz = 28)</span></div>
+          <div class="eq-row"><span class="eq-name">PinMask[28]</span><span class="eq-hex is-clear">${toHex64(bmask | (1n << 60n))}</span></div>
+        `;
+        techNoteEl.textContent = "Because PinMask restricts movement strictly to the e-file, every diagonal bishop move masks to zero automatically.";
       } else if (pinState.scenario === "knight") {
         epRow.hidden = true;
         kingSq = 4; pinnedSq = 11; sniperSq = 32; // e1, W Knight d2(11), B Bishop a5(32)
-        pieces.set(4, "♔");
-        pieces.set(11, "♘");
-        pieces.set(32, "♝");
+        pieces.set(4, "wK");
+        pieces.set(11, "wN");
+        pieces.set(32, "bB");
         const bmask = tbl.between[(4 << 6) | 32];
         const pinRay = bmask | (1n << 32n);
         const knightRes = KNIGHT_ATT[11] & pinRay;
         rayMask = bmask;
         legalMask = knightRes;
 
-        document.getElementById("pin-scenario-title").textContent = "Pinned Knight Auto-Zeroing (Zero Branching)";
-        document.getElementById("pin-scenario-sub").textContent = "King e1(4), White Knight d2(11), Black Bishop a5(32)";
-        const badge = document.getElementById("pin-status-badge");
-        badge.className = "badge clear";
-        badge.textContent = "ZERO PIECE BRANCH";
+        document.getElementById("pin-scenario-title").textContent = "Pinned knight auto-zero";
+        document.getElementById("pin-scenario-sub").innerHTML =
+          `King ${keycapHtml("e1")} · White knight ${keycapHtml("d2")} · Black bishop ${keycapHtml("a5")}`;
 
-        stagesEl.innerHTML = `
-          <div class="stage-card is-pass"><div class="stage-head"><span>Stage 1–3 — Diagonal Pin</span><span>popcount = 1 · ctzll = 11 (d2)</span></div><div>Enemy Bishop on a5 pins Knight on d2 along diagonal a5–e1.</div></div>
-          <div class="stage-card is-pass"><div class="stage-head"><span>Stage 4 — Bitwise Intersection</span><span>Result = ${toHex64(knightRes)}</span></div><div><span class="mono-inline">KNIGHT_ATT[11] (${toHex64(KNIGHT_ATT[11])}) &amp; PinMask (${toHex64(pinRay)}) = 0x0000000000000000</span></div><div>No L-shaped jump lands on a diagonal ray, collapsing legal moves to zero without an explicit knight check.</div></div>
+        badge.className = "status-tag is-clear";
+        badgeText.textContent = "Zero legal jumps";
+
+        leadEl.innerHTML = `A pinned knight can never stay on the pin line when it jumps in an L-shape. Engine C does not even need a special "is this a knight" branch — bitwise AND zeroes out every move automatically.`;
+
+        timelineEl.innerHTML = `
+          <div class="timeline-item">
+            <div class="step-num">1</div>
+            <div>
+              <div class="timeline-head">Detect the diagonal pin</div>
+              <div class="timeline-body">Bishop on ${keycapHtml("a5")} pins the knight on ${keycapHtml("d2")} along the diagonal to ${keycapHtml("e1")}.</div>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="step-num is-ok">2</div>
+            <div>
+              <div class="timeline-head">AND knight jumps with the diagonal ray</div>
+              <div class="timeline-body">Zero L-shaped knight hops from ${keycapHtml("d2")} land on that diagonal, so all moves vanish in 1 instruction.</div>
+            </div>
+          </div>
         `;
+
+        eqListEl.innerHTML = `
+          <div class="eq-row"><span class="eq-name">KNIGHT_ATT[11]</span><span class="eq-hex">${toHex64(KNIGHT_ATT[11])}</span></div>
+          <div class="eq-row"><span class="eq-name">PinMask[11] (a5–e1 ray)</span><span class="eq-hex">${toHex64(pinRay)}</span></div>
+          <div class="eq-row"><span class="eq-name">KNIGHT_ATT[11] &amp; PinMask[11]</span><span class="eq-hex is-clear">${toHex64(knightRes)}</span></div>
+        `;
+        techNoteEl.textContent = "Uniform PinMask intersection collapses all knight jumps to zero with zero type-specific branching.";
       } else {
         epRow.hidden = true;
         kingSq = 4; wallSq = 28; sniperSq = 60;
-        pieces.set(4, "♔");
-        pieces.set(60, "♜");
+        pieces.set(4, "wK");
+        pieces.set(60, "bR");
         const bmask = tbl.between[(4 << 6) | 60];
-        document.getElementById("pin-scenario-title").textContent = "Wall-Shielded Slider Safety Invariant (~0ULL)";
-        document.getElementById("pin-scenario-sub").textContent = "King e1(4), Static Wall e4(28), Black Rook e8(60)";
-        const badge = document.getElementById("pin-status-badge");
-        badge.className = "badge clear";
-        badge.textContent = "LINE 4 WALL SKIP";
 
-        stagesEl.innerHTML = `
-          <div class="stage-card is-fail"><div class="stage-head"><span>Algorithm 1 Pre-Baked Mask</span><span>~0ULL Sentinel</span></div><div><span class="mono-inline">BetweenSquareMask[4][60] = ${toHex64(bmask)}</span> (static wall on e4).</div></div>
-          <div class="stage-card is-pass"><div class="stage-head"><span>Algorithm 2 Line 4 Guard</span><span>if (bmask == ~0ULL) continue</span></div><div>Even if only 2 pieces remain on the board, checking the ~0ULL sentinel prevents false direct-check or 1-blocker pin flags.</div></div>
+        document.getElementById("pin-scenario-title").textContent = "Wall-shielded slider";
+        document.getElementById("pin-scenario-sub").innerHTML =
+          `King ${keycapHtml("e1")} · Static wall ${keycapHtml("e4")} · Black rook ${keycapHtml("e8")}`;
+
+        badge.className = "status-tag is-clear";
+        badgeText.textContent = "Shielded by wall";
+
+        leadEl.innerHTML = `Because the static wall on ${keycapHtml("e4")} was pre-baked into memory as all-ones (~0ULL), Engine C sees immediately that the rook on ${keycapHtml("e8")} can never threaten or pin the King on ${keycapHtml("e1")}.`;
+
+        timelineEl.innerHTML = `
+          <div class="timeline-item">
+            <div class="step-num is-alert">1</div>
+            <div>
+              <div class="timeline-head">Pre-baked wall sentinel detected</div>
+              <div class="timeline-body">Looking up ${keycapHtml("e1")} to ${keycapHtml("e8")} returns the pre-baked all-ones wall marker.</div>
+            </div>
+          </div>
+          <div class="timeline-item">
+            <div class="step-num is-ok">2</div>
+            <div>
+              <div class="timeline-head">Skip pin and check evaluation safely</div>
+              <div class="timeline-body">Even with zero pieces between them, the sentinel prevents false check or false pin flags.</div>
+            </div>
+          </div>
         `;
+
+        eqListEl.innerHTML = `
+          <div class="eq-row"><span class="eq-name">BetweenSquareMask[4][60]</span><span class="eq-hex is-danger">${toHex64(bmask)} (~0ULL)</span></div>
+          <div class="eq-row"><span class="eq-name">Algorithm 2 Line 4 Guard</span><span class="eq-hex is-clear">if (bmask == ~0ULL) continue</span></div>
+        `;
+        techNoteEl.textContent = "Checking for the ~0ULL sentinel before popcounting keeps static walls completely immune to phantom check or pin reports.";
       }
 
       for (let r = 7; r >= 0; r--) {
@@ -1524,9 +2095,9 @@
           btn.className = "sq-btn " + ((r + f) % 2 === 1 ? "light" : "dark");
           if (sq === wallSq) {
             btn.classList.add("is-wall");
-            btn.textContent = "WALL";
+            btn.innerHTML = wallSvg();
           } else if (pieces.has(sq)) {
-            btn.textContent = pieces.get(sq);
+            btn.innerHTML = pieceSvg(pieces.get(sq));
           }
           if (sq === kingSq) btn.classList.add(epIllegal ? "is-king-check" : "is-source");
           if (sq === sniperSq) btn.classList.add("is-target-blocked");
@@ -1537,11 +2108,14 @@
           if ((legalMask & (1n << BigInt(sq))) !== 0n) btn.classList.add("is-legal-dot");
           if (epIllegal && sq === epTargetSq) btn.classList.add("is-ep-illegal");
 
-          const sp = document.createElement("span");
-          sp.className = "sq-idx";
-          sp.textContent = String(sq);
-          btn.appendChild(sp);
-          btn.setAttribute("aria-label", `Square ${sqName(sq)} index ${sq}`);
+          if (rayState.showIdx) {
+            const sp = document.createElement("span");
+            sp.className = "sq-idx";
+            sp.textContent = String(sq);
+            btn.appendChild(sp);
+          }
+
+          btn.setAttribute("aria-label", `Square ${sqName(sq)}`);
           boardEl.appendChild(btn);
         }
       }
@@ -1551,7 +2125,7 @@
       btn.addEventListener("click", () => {
         pinState.scenario = btn.dataset.scenario;
         pinState.simEpCaptured = false;
-        document.getElementById("btn-sim-ep").textContent = "Simulate b5×c6 En Passant (Stage 5)";
+        document.getElementById("btn-sim-ep-label").textContent = "Test b5×c6 en passant";
         document.querySelectorAll(".pin-preset-btn").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
         renderPinView();
       });
@@ -1559,14 +2133,14 @@
 
     document.getElementById("btn-sim-ep").addEventListener("click", () => {
       pinState.simEpCaptured = !pinState.simEpCaptured;
-      document.getElementById("btn-sim-ep").textContent = pinState.simEpCaptured
-        ? "Reset En Passant Position"
-        : "Simulate b5×c6 En Passant (Stage 5)";
+      document.getElementById("btn-sim-ep-label").textContent = pinState.simEpCaptured
+        ? "Reset position"
+        : "Test b5×c6 en passant";
       renderPinView();
     });
 
     // =========================================================================
-    // PANEL 3: Interactive SVG Charts from Verified Java 25 Results
+    // PANEL 3: Interactive SVG Charts (Neutral Ramp + Single Emerald Accent)
     // =========================================================================
     let showBulk = false;
     document.getElementById("btn-toggle-bulk").addEventListener("click", (e) => {
@@ -1593,8 +2167,8 @@
         tip.textContent = t.getAttribute("data-tip");
         tip.hidden = false;
         const rect = host.getBoundingClientRect();
-        tip.style.left = Math.min(rect.width - 190, Math.max(8, e.clientX - rect.left + 12)) + "px";
-        tip.style.top = Math.max(6, e.clientY - rect.top - 28) + "px";
+        tip.style.left = Math.min(rect.width - 210, Math.max(8, e.clientX - rect.left + 12)) + "px";
+        tip.style.top = Math.max(8, e.clientY - rect.top - 28) + "px";
       });
       svg.addEventListener("mouseleave", () => { tip.hidden = true; });
     }
@@ -1602,32 +2176,36 @@
     function renderChartPerft() {
       const host = document.getElementById("chart-perft");
       host.innerHTML = "";
-      const W = 900, H = 290, padL = 54, padR = 20, padT = 26, padB = 46;
+      const W = 900, H = 290, padL = 52, padR = 20, padT = 28, padB = 44;
       const plotW = W - padL - padR, plotH = H - padT - padB;
-      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Bar chart comparing non-bulk Perft throughput across Engines A, B, C0, CK, and C" });
+      const svg = svgEl("svg", {
+        viewBox: `0 0 ${W} ${H}`,
+        role: "img",
+        "aria-label": "Bar chart comparing non-bulk Perft throughput across Engines A, B, C0, CK, and C"
+      });
 
       const groups = [BENCH_DATA.perft.start_d5, BENCH_DATA.perft.kiwi_d4, BENCH_DATA.perft.pos3_d5];
       const series = [
-        { key: "A",  name: "Engine A (2D Array)", color: "#64748b" },
-        { key: "B",  name: "Engine B (Runtime DDA)", color: "#f59e0b" },
-        { key: "C0", name: "Engine C0 (Mask+Make/Unmake)", color: "#38bdf8" },
-        { key: "CK", name: "Engine CK (Kernighan)", color: "#a78bfa" },
-        { key: "C",  name: "Engine C (Proposed POPCNT)", color: "#10b981" }
+        { key: "A",  name: "Engine A (2D Array)", color: "#3b3732" },
+        { key: "B",  name: "Engine B (Runtime DDA)", color: "#544e47" },
+        { key: "C0", name: "Engine C0 (Mask+Make/Unmake)", color: "#6e675e" },
+        { key: "CK", name: "Engine CK (Kernighan)", color: "#8a8277" },
+        { key: "C",  name: "Engine C (Proposed POPCNT)", color: "#4cc38a" }
       ];
-      if (showBulk) series.push({ key: "bulkC", name: "Engine C (Bulk D1)", color: "#34d399" });
+      if (showBulk) series.push({ key: "bulkC", name: "Engine C (Bulk D1)", color: "#86d9b0" });
 
       const maxVal = showBulk ? 125 : 24;
       const ticks = 4;
       for (let t = 0; t <= ticks; t++) {
         const v = (maxVal / ticks) * t;
         const y = padT + plotH - (v / maxVal) * plotH;
-        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#222b38", "stroke-width": 1 }));
-        svg.appendChild(svgEl("text", { x: padL - 8, y: y + 4, fill: "#9aa7b8", "font-size": 11, "text-anchor": "end", "font-family": "monospace" }, v.toFixed(0)));
+        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "rgba(239,233,222,0.08)", "stroke-width": 1 }));
+        svg.appendChild(svgEl("text", { x: padL - 8, y: y + 4, fill: "#9b9488", "font-size": 11, "text-anchor": "end", "font-family": "monospace" }, v.toFixed(0)));
       }
-      svg.appendChild(svgEl("text", { x: 14, y: padT + 10, fill: "#9aa7b8", "font-size": 11, "font-family": "monospace" }, "MN/s"));
+      svg.appendChild(svgEl("text", { x: 12, y: padT + 10, fill: "#9b9488", "font-size": 11, "font-family": "monospace" }, "MN/s"));
 
       const grpW = plotW / groups.length;
-      const barW = Math.min(34, (grpW - 36) / series.length);
+      const barW = Math.min(36, (grpW - 36) / series.length);
       groups.forEach((g, gi) => {
         const gx = padL + gi * grpW + (grpW - series.length * (barW + 4)) / 2;
         series.forEach((s, si) => {
@@ -1636,25 +2214,24 @@
           const bh = (val / maxVal) * plotH;
           const x = gx + si * (barW + 4);
           const y = padT + plotH - bh;
-          const rect = svgEl("rect", {
-            x, y, width: barW, height: bh, rx: 3, fill: s.color,
+          const isAccent = s.key === "C" || s.key === "bulkC";
+          svg.appendChild(svgEl("rect", {
+            x, y, width: barW, height: bh, rx: 4, fill: s.color,
             "data-tip": `${g.label} · ${s.name}: ${val.toFixed(2)} ± ${sd.toFixed(2)} MN/s`
-          });
-          svg.appendChild(rect);
+          }));
           svg.appendChild(svgEl("text", {
-            x: x + barW / 2, y: y - 5, fill: "#e6edf3", "font-size": 10, "text-anchor": "middle", "font-family": "monospace"
+            x: x + barW / 2, y: y - 6, fill: isAccent ? "#4cc38a" : "#9b9488", "font-size": 10.5, "font-weight": 500, "text-anchor": "middle", "font-family": "monospace"
           }, val.toFixed(1)));
         });
         svg.appendChild(svgEl("text", {
-          x: padL + gi * grpW + grpW / 2, y: H - 22, fill: "#e6edf3", "font-size": 12, "font-weight": 700, "text-anchor": "middle"
+          x: padL + gi * grpW + grpW / 2, y: H - 16, fill: "#efe9de", "font-size": 12.5, "font-weight": 500, "text-anchor": "middle"
         }, g.label));
       });
 
-      // Compact top legend
       series.forEach((s, i) => {
-        const lx = padL + i * 145;
+        const lx = padL + i * 140;
         svg.appendChild(svgEl("rect", { x: lx, y: 6, width: 10, height: 10, rx: 2, fill: s.color }));
-        svg.appendChild(svgEl("text", { x: lx + 14, y: 15, fill: "#cbd5e1", "font-size": 10.5 }, s.name.split(" (")[0]));
+        svg.appendChild(svgEl("text", { x: lx + 14, y: 15, fill: s.key === "C" ? "#efe9de" : "#9b9488", "font-size": 11, "font-weight": 500 }, s.name.split(" (")[0]));
       });
 
       host.appendChild(svg);
@@ -1664,35 +2241,41 @@
     function renderLineChart(hostId, rows, keys, yLabel, maxY) {
       const host = document.getElementById(hostId);
       host.innerHTML = "";
-      const W = 440, H = 250, padL = 48, padR = 18, padT = 26, padB = 38;
+      const W = 440, H = 240, padL = 44, padR = 16, padT = 28, padB = 36;
       const plotW = W - padL - padR, plotH = H - padT - padB;
-      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${yLabel} line chart across 0% to 20% wall densities` });
+      const svg = svgEl("svg", {
+        viewBox: `0 0 ${W} ${H}`,
+        role: "img",
+        "aria-label": `${yLabel} line chart across 0% to 20% wall densities`
+      });
 
       for (let t = 0; t <= 4; t++) {
         const v = (maxY / 4) * t;
         const y = padT + plotH - (v / maxY) * plotH;
-        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#222b38" }));
-        svg.appendChild(svgEl("text", { x: padL - 6, y: y + 4, fill: "#9aa7b8", "font-size": 10, "text-anchor": "end", "font-family": "monospace" }, v.toFixed(0)));
+        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "rgba(239,233,222,0.08)" }));
+        svg.appendChild(svgEl("text", { x: padL - 8, y: y + 4, fill: "#9b9488", "font-size": 10.5, "text-anchor": "end", "font-family": "monospace" }, v.toFixed(0)));
       }
 
       const xFor = (i) => padL + (i / (rows.length - 1)) * plotW;
       const yFor = (val) => padT + plotH - (val / maxY) * plotH;
 
       rows.forEach((r, i) => {
-        svg.appendChild(svgEl("text", { x: xFor(i), y: H - 14, fill: "#cbd5e1", "font-size": 11, "text-anchor": "middle", "font-family": "monospace" }, `${r.dens}%`));
+        svg.appendChild(svgEl("text", { x: xFor(i), y: H - 12, fill: "#9b9488", "font-size": 11, "text-anchor": "middle", "font-family": "monospace" }, `${r.dens}%`));
       });
 
       keys.forEach((k, ki) => {
         const pts = rows.map((r, i) => `${xFor(i)},${yFor(r[k.prop])}`).join(" ");
-        svg.appendChild(svgEl("polyline", { points: pts, fill: "none", stroke: k.color, "stroke-width": 2.5 }));
+        const lineAttrs = { points: pts, fill: "none", stroke: k.color, "stroke-width": k.width || 2 };
+        if (k.dash) lineAttrs["stroke-dasharray"] = k.dash;
+        svg.appendChild(svgEl("polyline", lineAttrs));
         rows.forEach((r, i) => {
           svg.appendChild(svgEl("circle", {
-            cx: xFor(i), cy: yFor(r[k.prop]), r: 4.5, fill: k.color, stroke: "#0b0f14", "stroke-width": 1.5,
+            cx: xFor(i), cy: yFor(r[k.prop]), r: k.accent ? 4.5 : 3.5, fill: k.color, stroke: "#12110f", "stroke-width": 1.5,
             "data-tip": `${r.dens}% walls · ${k.label}: ${r[k.prop].toFixed(2)} ${yLabel}`
           }));
         });
         svg.appendChild(svgEl("rect", { x: padL + ki * 96, y: 6, width: 9, height: 9, rx: 2, fill: k.color }));
-        svg.appendChild(svgEl("text", { x: padL + ki * 96 + 13, y: 14, fill: "#cbd5e1", "font-size": 10 }, k.label));
+        svg.appendChild(svgEl("text", { x: padL + ki * 96 + 13, y: 14, fill: k.accent ? "#efe9de" : "#9b9488", "font-size": 10.5, "font-weight": 500 }, k.label));
       });
 
       host.appendChild(svg);
@@ -1715,7 +2298,7 @@
           <td>${p.start_d5[k].toFixed(2)} ± ${p.start_d5[k + "_sd"].toFixed(2)} MN/s</td>
           <td>${p.kiwi_d4[k].toFixed(2)} ± ${p.kiwi_d4[k + "_sd"].toFixed(2)} MN/s</td>
           <td>${p.pos3_d5[k].toFixed(2)} ± ${p.pos3_d5[k + "_sd"].toFixed(2)} MN/s</td>
-          <td>${(p.start_d5[k] / p.start_d5.B).toFixed(2)}x / ${(p.kiwi_d4[k] / p.kiwi_d4.B).toFixed(2)}x / ${(p.pos3_d5[k] / p.pos3_d5.B).toFixed(2)}x</td>
+          <td>${(p.start_d5[k] / p.start_d5.B).toFixed(2)}× / ${(p.kiwi_d4[k] / p.kiwi_d4.B).toFixed(2)}× / ${(p.pos3_d5[k] / p.pos3_d5.B).toFixed(2)}×</td>
         </tr>
       `).join("");
     }
@@ -1723,15 +2306,15 @@
     function renderAllCharts() {
       renderChartPerft();
       renderLineChart("chart-iso", BENCH_DATA.isoNs, [
-        { prop: "A", label: "Eng A", color: "#64748b" },
-        { prop: "B", label: "Eng B", color: "#f59e0b" },
-        { prop: "C", label: "Eng C", color: "#10b981" }
+        { prop: "A", label: "Engine A", color: "#5c564e", width: 1.75 },
+        { prop: "B", label: "Engine B", color: "#9b9488", width: 1.75, dash: "5 4" },
+        { prop: "C", label: "Engine C", color: "#4cc38a", width: 2.5, accent: true }
       ], "ns/q", 36);
       renderLineChart("chart-walled", BENCH_DATA.walledD3, [
-        { prop: "A", label: "Eng A", color: "#64748b" },
-        { prop: "B", label: "Eng B", color: "#f59e0b" },
-        { prop: "C0", label: "Eng C0", color: "#38bdf8" },
-        { prop: "C", label: "Eng C", color: "#10b981" }
+        { prop: "A",  label: "Engine A",  color: "#4d4841", width: 1.75 },
+        { prop: "B",  label: "Engine B",  color: "#787168", width: 1.75, dash: "5 4" },
+        { prop: "C0", label: "Engine C0", color: "#a69f93", width: 1.75 },
+        { prop: "C",  label: "Engine C",  color: "#4cc38a", width: 2.5, accent: true }
       ], "MN/s", 22);
       renderBenchTable();
     }
@@ -1739,6 +2322,7 @@
     // Initial renders
     renderRayView();
     renderPinView();
+    renderBenchTable();
   </script>
 </body>
 </html>
