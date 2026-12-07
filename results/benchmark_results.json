@@ -1,0 +1,79 @@
+{
+  "environment": {
+    "runtime": "Java 25.0.0 LTS HotSpot 64-Bit Server VM (C2 JIT)",
+    "cpu": "11th Gen Intel Core i5-1135G7 @ 2.40 GHz (Tiger Lake, 48 KB L1d/core)",
+    "ram": "15.7 GB",
+    "os": "Windows 11 x64 (10.0.26300)",
+    "warmup_runs": 3,
+    "timed_runs": 10,
+    "startup_compile_us": 73.09,
+    "differential_boards_passed": 1000
+  },
+  "perft_throughput": {
+    "start_d5": {
+      "A": {"mean_mnps": 12.85, "sd_mnps": 1.24, "mean_ms": 382.37, "ns_per_1m": 77832538.77},
+      "B": {"mean_mnps": 15.98, "sd_mnps": 2.37, "mean_ms": 311.42, "ns_per_1m": 62587248.83},
+      "C0": {"mean_mnps": 25.76, "sd_mnps": 1.95, "mean_ms": 189.88, "ns_per_1m": 38817071.33},
+      "C": {"mean_mnps": 31.39, "sd_mnps": 2.40, "mean_ms": 155.89, "ns_per_1m": 31861362.04},
+      "CK": {"mean_mnps": 31.15, "sd_mnps": 2.99, "mean_ms": 157.66, "ns_per_1m": 32103013.97}
+    },
+    "kiwi_d4": {
+      "A": {"mean_mnps": 11.14, "sd_mnps": 0.99, "mean_ms": 369.37, "ns_per_1m": 89765331.19},
+      "B": {"mean_mnps": 15.82, "sd_mnps": 0.95, "mean_ms": 259.04, "ns_per_1m": 63195737.51},
+      "C0": {"mean_mnps": 24.81, "sd_mnps": 2.28, "mean_ms": 165.98, "ns_per_1m": 40310265.83},
+      "C": {"mean_mnps": 31.05, "sd_mnps": 2.31, "mean_ms": 132.28, "ns_per_1m": 32207932.64},
+      "CK": {"mean_mnps": 29.62, "sd_mnps": 2.06, "mean_ms": 138.59, "ns_per_1m": 33764523.36}
+    },
+    "pos3_d5": {
+      "A": {"mean_mnps": 9.60, "sd_mnps": 0.49, "mean_ms": 70.42, "ns_per_1m": 104137332.41},
+      "B": {"mean_mnps": 13.74, "sd_mnps": 1.13, "mean_ms": 49.42, "ns_per_1m": 72791000.32},
+      "C0": {"mean_mnps": 25.87, "sd_mnps": 0.89, "mean_ms": 26.10, "ns_per_1m": 38650876.89},
+      "C": {"mean_mnps": 34.10, "sd_mnps": 1.24, "mean_ms": 19.81, "ns_per_1m": 29327924.00},
+      "CK": {"mean_mnps": 30.15, "sd_mnps": 3.21, "mean_ms": 22.63, "ns_per_1m": 33170088.18}
+    }
+  },
+  "bulk_engine_c": {
+    "start_d6": {"mean_mnps": 143.47, "sd_mnps": 11.88, "mean_ms": 835.54},
+    "kiwi_d5": {"mean_mnps": 212.02, "sd_mnps": 4.26, "mean_ms": 913.87},
+    "pos3_d6": {"mean_mnps": 112.44, "sd_mnps": 16.19, "mean_ms": 100.10}
+  },
+  "isolated_path_ns": {
+    "0": {"A": 19.67, "B": 18.21, "C": 1.39},
+    "5": {"A": 26.58, "B": 25.06, "C": 2.11},
+    "10": {"A": 24.81, "B": 24.32, "C": 2.07},
+    "15": {"A": 24.60, "B": 24.65, "C": 2.98},
+    "20": {"A": 17.20, "B": 15.94, "C": 1.58}
+  },
+  "walled_perft_d3": {
+    "0": {
+      "A": {"mean_mnps": 11.76, "sd_mnps": 1.45},
+      "B": {"mean_mnps": 17.79, "sd_mnps": 0.62},
+      "C0": {"mean_mnps": 23.52, "sd_mnps": 1.14},
+      "C": {"mean_mnps": 29.69, "sd_mnps": 3.41}
+    },
+    "5": {
+      "A": {"mean_mnps": 9.16, "sd_mnps": 2.50},
+      "B": {"mean_mnps": 14.91, "sd_mnps": 3.76},
+      "C0": {"mean_mnps": 24.79, "sd_mnps": 1.93},
+      "C": {"mean_mnps": 30.21, "sd_mnps": 4.70}
+    },
+    "10": {
+      "A": {"mean_mnps": 11.96, "sd_mnps": 0.49},
+      "B": {"mean_mnps": 16.69, "sd_mnps": 2.57},
+      "C0": {"mean_mnps": 25.22, "sd_mnps": 1.81},
+      "C": {"mean_mnps": 31.90, "sd_mnps": 1.84}
+    },
+    "15": {
+      "A": {"mean_mnps": 11.62, "sd_mnps": 0.94},
+      "B": {"mean_mnps": 12.89, "sd_mnps": 3.99},
+      "C0": {"mean_mnps": 17.50, "sd_mnps": 2.04},
+      "C": {"mean_mnps": 21.80, "sd_mnps": 1.74}
+    },
+    "20": {
+      "A": {"mean_mnps": 9.97, "sd_mnps": 0.94},
+      "B": {"mean_mnps": 16.26, "sd_mnps": 0.90},
+      "C0": {"mean_mnps": 22.68, "sd_mnps": 1.47},
+      "C": {"mean_mnps": 25.56, "sd_mnps": 2.81}
+    }
+  }
+}
