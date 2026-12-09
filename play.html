@@ -95,6 +95,8 @@
 
     .mode-bar {
       display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: center;
       gap: 4px;
       padding: 4px;
       background: var(--surface-1);
@@ -371,6 +373,7 @@
     /* Stage Action Controls */
     .stage-controls {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
@@ -812,6 +815,7 @@
     <div class="mode-bar" role="group" aria-label="Game mode">
       <button type="button" class="seg-btn mode-opt" data-mode="ai" aria-pressed="true">vs. Engine C</button>
       <button type="button" class="seg-btn mode-opt" data-mode="pvp" aria-pressed="false">2 Players</button>
+      <button type="button" class="seg-btn mode-opt" data-mode="eve" aria-pressed="false">Engine vs. Engine</button>
       <button type="button" class="seg-btn mode-opt" data-mode="walled" aria-pressed="false">Walled chess</button>
     </div>
 
@@ -859,6 +863,11 @@
           </button>
         </div>
 
+        <div class="ctrl-group" id="eve-controls" hidden>
+          <button type="button" class="btn btn-primary" id="btn-eve-toggle">Pause</button>
+          <button type="button" class="btn btn-ghost" id="btn-eve-step">Step</button>
+        </div>
+
         <button type="button" class="btn btn-primary" id="btn-new-game">
           <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
           <span>New game</span>
@@ -899,6 +908,38 @@
               <button type="button" class="seg-btn diff-opt" data-diff="casual" aria-pressed="false">D2</button>
               <button type="button" class="seg-btn diff-opt" data-diff="club" aria-pressed="true">D3</button>
               <button type="button" class="seg-btn diff-opt" data-diff="strong" aria-pressed="false">D4</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="eve-opts" class="inline-opts" hidden>
+          <div class="opt-line">
+            <span class="opt-lbl">White</span>
+            <div class="mini-seg" role="group" aria-label="White engine">
+              <button type="button" class="seg-btn eve-eng-opt" data-eve-side="0" data-eng="C" aria-pressed="true">Engine C</button>
+              <button type="button" class="seg-btn eve-eng-opt" data-eve-side="0" data-eng="B" aria-pressed="false">Engine B</button>
+            </div>
+          </div>
+          <div class="opt-line">
+            <span class="opt-lbl">Black</span>
+            <div class="mini-seg" role="group" aria-label="Black engine">
+              <button type="button" class="seg-btn eve-eng-opt" data-eve-side="1" data-eng="C" aria-pressed="false">Engine C</button>
+              <button type="button" class="seg-btn eve-eng-opt" data-eve-side="1" data-eng="B" aria-pressed="true">Engine B</button>
+            </div>
+          </div>
+          <div class="opt-line">
+            <span class="opt-lbl">Depth</span>
+            <div class="mini-seg" role="group" aria-label="Match search depth">
+              <button type="button" class="seg-btn eve-depth-opt" data-depth="2" aria-pressed="true">D2</button>
+              <button type="button" class="seg-btn eve-depth-opt" data-depth="3" aria-pressed="false">D3</button>
+            </div>
+          </div>
+          <div class="opt-line">
+            <span class="opt-lbl">Pace</span>
+            <div class="mini-seg" role="group" aria-label="Move playback speed">
+              <button type="button" class="seg-btn eve-pace-opt" data-ms="120" aria-pressed="false">Fast</button>
+              <button type="button" class="seg-btn eve-pace-opt" data-ms="420" aria-pressed="true">Med</button>
+              <button type="button" class="seg-btn eve-pace-opt" data-ms="900" aria-pressed="false">Slow</button>
             </div>
           </div>
         </div>
@@ -1186,6 +1227,7 @@
 
         this.pinMask = new Array(64).fill(0n);
         this.maskChecks = 0;
+        this.ddaSteps = 0;
         this.compileTables(0n);
         this.loadFen(START_FEN, 0n);
       }
@@ -1333,6 +1375,208 @@
 
       isInCheck(s = this.side) {
         return this.isAttackedByMask(this.kingSq[s], s ^ 1, this.allOcc);
+      }
+
+      // Engine B (Runtime Integer DDA + Make/Unmake oracle comparison mode)
+      isAttackedRuntimeDDA(sq, bySide) {
+        const base = bySide * 6;
+        if ((PAWN_ATT[bySide ^ 1][sq] & this.bb[base]) !== 0n) return true;
+        if ((KNIGHT_ATT[sq] & this.bb[base + 1]) !== 0n) return true;
+        if ((KING_ATT[sq] & this.bb[base + 5]) !== 0n) return true;
+
+        const sx = sq & 7, sy = sq >>> 3;
+        const enemyRQ = this.bb[base + 3] | this.bb[base + 4];
+        const enemyBQ = this.bb[base + 2] | this.bb[base + 4];
+
+        for (let dir = 0; dir < 4; dir++) {
+          const dx = dir === 0 ? 1 : (dir === 1 ? -1 : 0);
+          const dy = dir === 2 ? 1 : (dir === 3 ? -1 : 0);
+          let x = sx + dx, y = sy + dy;
+          while (x >= 0 && x < 8 && y >= 0 && y < 8) {
+            this.ddaSteps++;
+            const bit = 1n << BigInt((y << 3) | x);
+            if ((this.wallMask & bit) !== 0n) break;
+            if ((this.allOcc & bit) !== 0n) {
+              if ((enemyRQ & bit) !== 0n) return true;
+              break;
+            }
+            x += dx;
+            y += dy;
+          }
+        }
+        for (let dir = 0; dir < 4; dir++) {
+          const dx = (dir & 1) === 0 ? 1 : -1;
+          const dy = (dir & 2) === 0 ? 1 : -1;
+          let x = sx + dx, y = sy + dy;
+          while (x >= 0 && x < 8 && y >= 0 && y < 8) {
+            this.ddaSteps++;
+            const bit = 1n << BigInt((y << 3) | x);
+            if ((this.wallMask & bit) !== 0n) break;
+            if ((this.allOcc & bit) !== 0n) {
+              if ((enemyBQ & bit) !== 0n) return true;
+              break;
+            }
+            x += dx;
+            y += dy;
+          }
+        }
+        return false;
+      }
+
+      generateLegalRuntimeDDA() {
+        const pseudo = [];
+        const us = this.side;
+        const them = us ^ 1;
+        const ourBase = us * 6;
+        const friendly = this.occ[us];
+        const enemy = this.occ[them];
+        const notFriendlyOrWall = (~(friendly | this.wallMask)) & U64;
+
+        // Pawns
+        let pawns = this.bb[ourBase];
+        const pushDir = us === 0 ? 8 : -8;
+        const startRank = us === 0 ? 1 : 6;
+        const promoRank = us === 0 ? 7 : 0;
+        const pushPromo = (f, t) => {
+          pseudo.push(encodeMove(f, t, PROMO_Q, FLAG_NORMAL));
+          pseudo.push(encodeMove(f, t, PROMO_R, FLAG_NORMAL));
+          pseudo.push(encodeMove(f, t, PROMO_B, FLAG_NORMAL));
+          pseudo.push(encodeMove(f, t, PROMO_N, FLAG_NORMAL));
+        };
+        while (pawns !== 0n) {
+          const from = ctz64(pawns);
+          pawns &= pawns - 1n;
+          const one = from + pushDir;
+          if (one >= 0 && one < 64 && (this.allOcc & (1n << BigInt(one))) === 0n) {
+            if ((one >>> 3) === promoRank) pushPromo(from, one);
+            else {
+              pseudo.push(encodeMove(from, one, 0, FLAG_NORMAL));
+              if ((from >>> 3) === startRank) {
+                const two = one + pushDir;
+                if ((this.allOcc & (1n << BigInt(two))) === 0n) pseudo.push(encodeMove(from, two, 0, FLAG_DOUBLE_PUSH));
+              }
+            }
+          }
+          let caps = PAWN_ATT[us][from] & enemy;
+          while (caps !== 0n) {
+            const to = ctz64(caps);
+            caps &= caps - 1n;
+            if ((to >>> 3) === promoRank) pushPromo(from, to);
+            else pseudo.push(encodeMove(from, to, 0, FLAG_NORMAL));
+          }
+          if (this.epSq !== -1 && (PAWN_ATT[us][from] & (1n << BigInt(this.epSq))) !== 0n && (this.allOcc & (1n << BigInt(this.epSq))) === 0n) {
+            pseudo.push(encodeMove(from, this.epSq, 0, FLAG_EP));
+          }
+        }
+
+        // Knights
+        let knights = this.bb[ourBase + 1];
+        while (knights !== 0n) {
+          const from = ctz64(knights);
+          knights &= knights - 1n;
+          let t = KNIGHT_ATT[from] & notFriendlyOrWall;
+          while (t !== 0n) {
+            const to = ctz64(t);
+            t &= t - 1n;
+            pseudo.push(encodeMove(from, to, 0, FLAG_NORMAL));
+          }
+        }
+
+        // Runtime DDA Sliders
+        const stepSliders = (bbVal, ortho, diag) => {
+          let pcs = bbVal;
+          while (pcs !== 0n) {
+            const from = ctz64(pcs);
+            pcs &= pcs - 1n;
+            const sx = from & 7, sy = from >>> 3;
+            if (ortho) {
+              for (let dir = 0; dir < 4; dir++) {
+                const dx = dir === 0 ? 1 : (dir === 1 ? -1 : 0);
+                const dy = dir === 2 ? 1 : (dir === 3 ? -1 : 0);
+                let x = sx + dx, y = sy + dy;
+                while (x >= 0 && x < 8 && y >= 0 && y < 8) {
+                  this.ddaSteps++;
+                  const cur = (y << 3) | x;
+                  const bit = 1n << BigInt(cur);
+                  if ((this.wallMask & bit) !== 0n) break;
+                  if ((this.allOcc & bit) !== 0n) {
+                    if ((enemy & bit) !== 0n) pseudo.push(encodeMove(from, cur, 0, FLAG_NORMAL));
+                    break;
+                  }
+                  pseudo.push(encodeMove(from, cur, 0, FLAG_NORMAL));
+                  x += dx;
+                  y += dy;
+                }
+              }
+            }
+            if (diag) {
+              for (let dir = 0; dir < 4; dir++) {
+                const dx = (dir & 1) === 0 ? 1 : -1;
+                const dy = (dir & 2) === 0 ? 1 : -1;
+                let x = sx + dx, y = sy + dy;
+                while (x >= 0 && x < 8 && y >= 0 && y < 8) {
+                  this.ddaSteps++;
+                  const cur = (y << 3) | x;
+                  const bit = 1n << BigInt(cur);
+                  if ((this.wallMask & bit) !== 0n) break;
+                  if ((this.allOcc & bit) !== 0n) {
+                    if ((enemy & bit) !== 0n) pseudo.push(encodeMove(from, cur, 0, FLAG_NORMAL));
+                    break;
+                  }
+                  pseudo.push(encodeMove(from, cur, 0, FLAG_NORMAL));
+                  x += dx;
+                  y += dy;
+                }
+              }
+            }
+          }
+        };
+        stepSliders(this.bb[ourBase + 2], false, true);
+        stepSliders(this.bb[ourBase + 3], true, false);
+        stepSliders(this.bb[ourBase + 4], true, true);
+
+        // King + Castling
+        const k = this.kingSq[us];
+        let kt = KING_ATT[k] & notFriendlyOrWall;
+        while (kt !== 0n) {
+          const to = ctz64(kt);
+          kt &= kt - 1n;
+          pseudo.push(encodeMove(k, to, 0, FLAG_NORMAL));
+        }
+        if (us === 0 && k === 4) {
+          if ((this.castling & 1) !== 0 && (this.allOcc & ((1n << 5n) | (1n << 6n))) === 0n && this.pieceAt[7] === 3) {
+            if (!this.isAttackedRuntimeDDA(4, 1) && !this.isAttackedRuntimeDDA(5, 1) && !this.isAttackedRuntimeDDA(6, 1)) {
+              pseudo.push(encodeMove(4, 6, 0, FLAG_CASTLE));
+            }
+          }
+          if ((this.castling & 2) !== 0 && (this.allOcc & ((1n << 1n) | (1n << 2n) | (1n << 3n))) === 0n && this.pieceAt[0] === 3) {
+            if (!this.isAttackedRuntimeDDA(4, 1) && !this.isAttackedRuntimeDDA(3, 1) && !this.isAttackedRuntimeDDA(2, 1)) {
+              pseudo.push(encodeMove(4, 2, 0, FLAG_CASTLE));
+            }
+          }
+        } else if (us === 1 && k === 60) {
+          if ((this.castling & 4) !== 0 && (this.allOcc & ((1n << 61n) | (1n << 62n))) === 0n && this.pieceAt[63] === 9) {
+            if (!this.isAttackedRuntimeDDA(60, 0) && !this.isAttackedRuntimeDDA(61, 0) && !this.isAttackedRuntimeDDA(62, 0)) {
+              pseudo.push(encodeMove(60, 62, 0, FLAG_CASTLE));
+            }
+          }
+          if ((this.castling & 8) !== 0 && (this.allOcc & ((1n << 57n) | (1n << 58n) | (1n << 59n))) === 0n && this.pieceAt[56] === 9) {
+            if (!this.isAttackedRuntimeDDA(60, 0) && !this.isAttackedRuntimeDDA(59, 0) && !this.isAttackedRuntimeDDA(58, 0)) {
+              pseudo.push(encodeMove(60, 58, 0, FLAG_CASTLE));
+            }
+          }
+        }
+
+        // Filter illegal via Make/Unmake King Safety
+        const legal = [];
+        for (let i = 0; i < pseudo.length; i++) {
+          const m = pseudo[i];
+          const u = this.makeMove(m);
+          const safe = !this.isAttackedRuntimeDDA(this.kingSq[us], them);
+          this.unmakeMove(m, u);
+          if (safe) legal.push(m);
+        }
+        return legal;
       }
 
       isHorizontalEpLegal(k, sPawn, capSq, dEp, enemyOrthoSliders) {
@@ -1720,11 +1964,15 @@
         }
       }
 
-      searchBestMove(maxDepth = 3, timeBudgetMs = 850) {
+      searchBestMove(maxDepth = 3, timeBudgetMs = 850, engineType = "C", randomizeOpening = false) {
         const startMs = performance.now();
         this.maskChecks = 0;
+        this.ddaSteps = 0;
         let nodes = 0;
         let aborted = false;
+
+        const gen = engineType === "B" ? () => this.generateLegalRuntimeDDA() : () => this.generateLegalMoves(false);
+        const chk = engineType === "B" ? () => this.isAttackedRuntimeDDA(this.kingSq[this.side], this.side ^ 1) : () => this.isInCheck();
 
         const qsearch = (alpha, beta, qPly) => {
           nodes++;
@@ -1737,8 +1985,8 @@
           if (alpha < standPat) alpha = standPat;
           if (qPly >= 4) return alpha;
 
-          const all = this.generateLegalMoves(false);
-          if (all.length === 0) return this.isInCheck() ? -20000 - (10 - qPly) : 0;
+          const all = gen();
+          if (all.length === 0) return chk() ? -20000 - (10 - qPly) : 0;
 
           const caps = all.filter((m) => this.pieceAt[moveTo(m)] >= 0 || moveFlag(m) === FLAG_EP || movePromo(m) !== 0);
           this.orderMoves(caps);
@@ -1759,9 +2007,9 @@
             aborted = true;
             return alpha;
           }
-          const moves = this.generateLegalMoves(false);
+          const moves = gen();
           if (moves.length === 0) {
-            return this.isInCheck() ? (-20000 + ply) : 0;
+            return chk() ? (-20000 + ply) : 0;
           }
           if (depth <= 0) return qsearch(alpha, beta, 0);
 
@@ -1779,11 +2027,14 @@
           return best;
         };
 
-        const rootMoves = this.generateLegalMoves(false);
+        const rootMoves = gen();
         if (rootMoves.length === 0) {
-          return { move: 0, scoreCp: 0, depth: 0, nodes: 0, maskChecks: this.maskChecks, elapsedMs: 0, nps: 0 };
+          return { move: 0, scoreCp: 0, depth: 0, nodes: 0, maskChecks: this.maskChecks, ddaSteps: this.ddaSteps, elapsedMs: 0, nps: 0, engineType };
         }
         this.orderMoves(rootMoves);
+        const rootJitter = (randomizeOpening && this.fullmoveNumber <= 4)
+          ? new Map(rootMoves.map((m) => [m, Math.floor(Math.random() * 9) - 4]))
+          : null;
 
         let bestMove = rootMoves[0];
         let bestScore = -30000;
@@ -1800,8 +2051,9 @@
             const sc = -negamax(d - 1, 1, -beta, -alpha);
             this.unmakeMove(m, u);
             if (aborted) break;
-            if (sc > iterBestScore) {
-              iterBestScore = sc;
+            const adj = (rootJitter && Math.abs(sc) < 18000) ? sc + rootJitter.get(m) : sc;
+            if (adj > iterBestScore) {
+              iterBestScore = adj;
               iterBestMove = m;
             }
             if (sc > alpha) alpha = sc;
@@ -1826,8 +2078,10 @@
           depth: completedDepth,
           nodes,
           maskChecks: this.maskChecks,
+          ddaSteps: this.ddaSteps,
           elapsedMs: Math.round(elapsedMs),
-          nps: Math.round((nodes / elapsedMs) * 1000)
+          nps: Math.round((nodes / elapsedMs) * 1000),
+          engineType
         };
       }
 
@@ -1907,6 +2161,11 @@
       mode: "ai",
       humanSide: 0,
       difficulty: "club",
+      eveEngines: ["C", "B"],
+      eveDepth: 2,
+      evePaceMs: 420,
+      eveRunning: false,
+      eveStats: [null, null],
       flipped: false,
       selectedSq: -1,
       wallPaintMode: false,
@@ -1959,7 +2218,9 @@
     }
 
     function isAiTurn() {
-      return app.mode !== "pvp" && engine.side !== app.humanSide && !app.gameOver;
+      if (app.gameOver) return false;
+      if (app.mode === "eve") return app.eveRunning;
+      return app.mode !== "pvp" && engine.side !== app.humanSide;
     }
 
     function evaluateGameState(legalCount, inCheck) {
@@ -2008,7 +2269,7 @@
         return;
       }
 
-      if (app.gameOver || isAiTurn()) return;
+      if (app.gameOver || app.mode === "eve" || isAiTurn()) return;
 
       const allMoves = engine.generateLegalMoves(false);
 
@@ -2040,24 +2301,67 @@
       renderGame();
     }
 
-    function maybeRunAiTurn() {
+    function runSingleAiPly(delayMs, isSingleStep = false) {
       clearTimeout(app.aiTimer);
-      if (!isAiTurn()) return;
+      if (app.gameOver) {
+        if (app.mode === "eve") {
+          app.eveRunning = false;
+          syncEveControls();
+        }
+        return;
+      }
+      if (!isSingleStep && !isAiTurn()) return;
+
       app.aiThinking = true;
-      updateStatusOnly("Engine C is thinking", "is-warn");
+      const sideBefore = engine.side;
+      const engType = app.mode === "eve" ? app.eveEngines[sideBefore] : "C";
+      updateStatusOnly(`Engine ${engType} is thinking`, "is-warn");
 
       app.aiTimer = setTimeout(() => {
-        const cfg = DIFF_CFG[app.difficulty];
+        if (app.mode === "eve" && !app.eveRunning && !isSingleStep) {
+          app.aiThinking = false;
+          renderGame();
+          return;
+        }
+        const depth = app.mode === "eve" ? app.eveDepth : DIFF_CFG[app.difficulty].depth;
+        const budget = app.mode === "eve" ? 1200 : DIFF_CFG[app.difficulty].ms;
         const preMoves = engine.generateLegalMoves(false);
-        const res = engine.searchBestMove(cfg.depth, cfg.ms);
+        const res = engine.searchBestMove(depth, budget, engType, app.mode === "eve");
         app.aiThinking = false;
         if (res.move) {
           app.lastSearchStats = res;
+          if (app.mode === "eve") app.eveStats[sideBefore] = res;
           commitMove(res.move, preMoves);
         } else {
           renderGame();
         }
-      }, 28);
+      }, delayMs);
+    }
+
+    function maybeRunAiTurn() {
+      if (!isAiTurn()) {
+        if (app.mode === "eve" && app.gameOver) {
+          app.eveRunning = false;
+          syncEveControls();
+        }
+        return;
+      }
+      runSingleAiPly(app.mode === "eve" ? app.evePaceMs : 28, false);
+    }
+
+    function syncEveControls() {
+      const inEve = app.mode === "eve";
+      document.getElementById("eve-controls").hidden = !inEve;
+      const toggleBtn = document.getElementById("btn-eve-toggle");
+      const newBtn = document.getElementById("btn-new-game");
+      if (inEve) {
+        toggleBtn.textContent = app.eveRunning ? "Pause" : (app.gameOver ? "Match over" : (app.history.length ? "Resume" : "Start match"));
+        toggleBtn.disabled = Boolean(app.gameOver);
+        document.getElementById("btn-eve-step").disabled = app.eveRunning || Boolean(app.gameOver) || app.aiThinking;
+        newBtn.className = "btn btn-ghost";
+      } else {
+        newBtn.className = "btn btn-primary";
+      }
     }
 
     function updateStatusOnly(text, tone) {
@@ -2096,6 +2400,7 @@
       const labelFor = (s) => {
         const col = s === 0 ? "White" : "Black";
         if (app.mode === "pvp") return `Player ${s === 0 ? 1 : 2} (${col})`;
+        if (app.mode === "eve") return `Engine ${app.eveEngines[s]} (${col})`;
         return s === app.humanSide ? `You (${col})` : `Engine C (${col})`;
       };
 
@@ -2234,7 +2539,13 @@
         updateStatusOnly(`${engine.side === 0 ? "White" : "Black"} to move`, "is-active");
       }
 
-      if (app.lastSearchStats && app.mode !== "pvp") {
+      if (app.mode === "eve") {
+        const fmt = (st) => st ? `${(st.nps / 1000).toFixed(1)} kN/s · ${st.elapsedMs} ms` : "waiting";
+        document.getElementById("met-nodes-lbl").textContent = `White (Engine ${app.eveEngines[0]})`;
+        document.getElementById("met-nodes").textContent = fmt(app.eveStats[0]);
+        document.getElementById("met-masks-lbl").textContent = `Black (Engine ${app.eveEngines[1]})`;
+        document.getElementById("met-masks").textContent = fmt(app.eveStats[1]);
+      } else if (app.lastSearchStats && app.mode !== "pvp") {
         document.getElementById("met-nodes-lbl").textContent = `Search (D${app.lastSearchStats.depth}, ${app.lastSearchStats.elapsedMs} ms)`;
         document.getElementById("met-nodes").textContent = `${app.lastSearchStats.nodes.toLocaleString()} nodes`;
         document.getElementById("met-masks-lbl").textContent = `${(app.lastSearchStats.nps / 1000).toFixed(1)} kN/s`;
@@ -2256,6 +2567,7 @@
 
       document.getElementById("btn-undo").disabled = app.history.length === 0 || app.aiThinking;
 
+      syncEveControls();
       renderCapturesAndMaterial();
       renderMoveList();
     }
@@ -2267,12 +2579,14 @@
       app.history = [];
       app.repCounts = new Map();
       app.lastSearchStats = null;
+      app.eveStats = [null, null];
       app.gameOver = null;
+      app.eveRunning = (app.mode === "eve");
       const wallMask = keepWalls ? engine.wallMask : 0n;
       engine.compileTables(wallMask);
       engine.loadFen(START_FEN, wallMask);
       app.repCounts.set(engine.positionKey(), 1);
-      app.flipped = (app.mode !== "pvp" && app.humanSide === 1);
+      app.flipped = (app.mode === "ai" || app.mode === "walled") && app.humanSide === 1;
       renderGame();
       maybeRunAiTurn();
     }
@@ -2282,11 +2596,55 @@
       btn.addEventListener("click", () => {
         app.mode = btn.dataset.mode;
         document.querySelectorAll(".mode-opt").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-        document.getElementById("setup-opts").hidden = app.mode === "pvp";
+        document.getElementById("setup-opts").hidden = (app.mode === "pvp" || app.mode === "eve");
+        document.getElementById("eve-opts").hidden = app.mode !== "eve";
         document.getElementById("wall-tools").hidden = app.mode !== "walled";
         if (app.mode !== "walled") app.wallPaintMode = false;
         startNewGame(app.mode === "walled");
       });
+    });
+
+    document.querySelectorAll(".eve-eng-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const sideIdx = parseInt(btn.dataset.eveSide, 10);
+        app.eveEngines[sideIdx] = btn.dataset.eng;
+        document.querySelectorAll(`.eve-eng-opt[data-eve-side="${sideIdx}"]`).forEach((b) => {
+          b.setAttribute("aria-pressed", String(b === btn));
+        });
+        renderGame();
+      });
+    });
+
+    document.querySelectorAll(".eve-depth-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        app.eveDepth = parseInt(btn.dataset.depth, 10);
+        document.querySelectorAll(".eve-depth-opt").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      });
+    });
+
+    document.querySelectorAll(".eve-pace-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        app.evePaceMs = parseInt(btn.dataset.ms, 10);
+        document.querySelectorAll(".eve-pace-opt").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      });
+    });
+
+    document.getElementById("btn-eve-toggle").addEventListener("click", () => {
+      if (app.mode !== "eve" || app.gameOver) return;
+      app.eveRunning = !app.eveRunning;
+      if (!app.eveRunning) {
+        clearTimeout(app.aiTimer);
+        app.aiThinking = false;
+        renderGame();
+      } else {
+        renderGame();
+        maybeRunAiTurn();
+      }
+    });
+
+    document.getElementById("btn-eve-step").addEventListener("click", () => {
+      if (app.mode !== "eve" || app.eveRunning || app.gameOver || app.aiThinking) return;
+      runSingleAiPly(16, true);
     });
 
     document.querySelectorAll(".side-opt").forEach((btn) => {
@@ -2306,7 +2664,11 @@
 
     document.getElementById("btn-undo").addEventListener("click", () => {
       if (app.aiThinking || app.history.length === 0) return;
-      const plies = (app.mode !== "pvp" && engine.side === app.humanSide && app.history.length >= 2) ? 2 : 1;
+      if (app.mode === "eve") {
+        clearTimeout(app.aiTimer);
+        app.eveRunning = false;
+      }
+      const plies = ((app.mode === "ai" || app.mode === "walled") && engine.side === app.humanSide && app.history.length >= 2) ? 2 : 1;
       for (let i = 0; i < plies && app.history.length > 0; i++) {
         const k = engine.positionKey();
         app.repCounts.set(k, Math.max(0, (app.repCounts.get(k) || 1) - 1));
