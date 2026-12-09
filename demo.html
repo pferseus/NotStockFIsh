@@ -113,6 +113,33 @@
       color: var(--text-muted);
     }
 
+    .header-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 16px;
+    }
+
+    .header-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-inner);
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+    }
+
+    .header-link:hover {
+      background: var(--surface-2);
+      border-color: rgba(239, 233, 222, 0.28);
+    }
+
     .tabs-bar {
       max-width: 1240px;
       margin: 0 auto;
@@ -1026,7 +1053,10 @@
         <h1>NotStockFish</h1>
         <p>Bitboard path validation and benchmark study</p>
       </div>
-      <div class="header-meta">32 KB table · 100% Perft exact · 1,000 walled boards verified</div>
+      <div class="header-right">
+        <div class="header-meta">32 KB table · 100% Perft exact · 1,000 walled boards verified</div>
+        <a class="header-link" href="play.html">Play chess →</a>
+      </div>
     </div>
 
     <div class="tabs-bar" role="tablist" aria-label="Visualizer views">

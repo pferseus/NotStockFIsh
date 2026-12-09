@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NotStockFish — Playable Bitboard Chess Engine</title>
+  <style>
+    :root {
+      --bg: #12110f;
+      --surface-1: #181614;
+      --surface-2: #211f1c;
+      --surface-3: #2a2723;
+      --border: rgba(239, 233, 222, 0.08);
+      --border-strong: rgba(239, 233, 222, 0.16);
+      --text: #efe9de;
+      --text-muted: #9b9488;
+      --text-faint: #6e685f;
+      --accent: #4cc38a;
+      --accent-hover: #5cd098;
+      --accent-fg: #0b2418;
+      --accent-soft: rgba(76, 195, 138, 0.14);
+      --danger: #d9534f;
+      --danger-soft: rgba(217, 83, 79, 0.18);
+      --step: #d9a05b;
+      --step-soft: rgba(217, 160, 91, 0.22);
+      --sq-light: #d6cbb8;
+      --sq-dark: #7a6b5b;
+      --sq-wall: #24211d;
+      --sq-ink-dark: #241f1a;
+      --sq-ink-light: #f3ede2;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --radius-card: 12px;
+      --radius-inner: 8px;
+      --radius-tag: 4px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    :where(button, a, input, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Header */
+    .app-header {
+      background: var(--bg);
+      border-block-end: 1px solid var(--border);
+      padding: 20px 24px;
+    }
+
+    .header-top {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 24px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      line-height: 1.25;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    .header-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .header-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-inner);
+      background: var(--surface-1);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+    }
+
+    .header-link:hover {
+      background: var(--surface-2);
+      border-color: rgba(239, 233, 222, 0.28);
+    }
+
+    /* Main Grid */
+    .main-wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 24px 32px;
+      display: grid;
+      grid-template-columns: minmax(320px, 500px) minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-block-end: 16px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.35;
+    }
+
+    .sub-caption {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .keycap {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.3;
+      padding: 4px 8px;
+      border-radius: var(--radius-tag);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+    }
+
+    /* Player Strips */
+    .player-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-block-size: 36px;
+      padding: 8px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+    }
+
+    .player-strip.top-strip {
+      margin-block-end: 12px;
+    }
+
+    .player-strip.bottom-strip {
+      margin-block-start: 12px;
+    }
+
+    .player-strip.is-turn {
+      border-color: rgba(76, 195, 138, 0.36);
+    }
+
+    .player-id {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .turn-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-faint);
+    }
+
+    .player-strip.is-turn .turn-dot {
+      background: var(--accent);
+    }
+
+    .captures-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 20px;
+    }
+
+    .captured-icons {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .cap-mini {
+      width: 16px;
+      height: 16px;
+      display: inline-block;
+    }
+
+    .mat-adv {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    /* Chessboard */
+    .board-frame {
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      grid-template-rows: 1fr 20px;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .rank-labels {
+      display: grid;
+      grid-template-rows: repeat(8, 1fr);
+      height: 100%;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-faint);
+      text-align: center;
+      align-items: center;
+    }
+
+    .file-labels {
+      grid-column: 2;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-faint);
+      text-align: center;
+    }
+
+    .chess-grid {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-inner);
+      overflow: hidden;
+    }
+
+    .sq-btn {
+      position: relative;
+      appearance: none;
+      border: 0;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      user-select: none;
+      transition: filter 160ms var(--ease);
+    }
+
+    .sq-btn.light {
+      background: var(--sq-light);
+      color: var(--sq-ink-dark);
+    }
+
+    .sq-btn.dark {
+      background: var(--sq-dark);
+      color: var(--sq-ink-light);
+    }
+
+    .sq-btn.is-wall {
+      background: var(--sq-wall);
+      color: var(--text-muted);
+    }
+
+    .sq-btn:hover {
+      filter: brightness(1.05);
+    }
+
+    .sq-btn svg {
+      width: 76%;
+      height: 76%;
+      pointer-events: none;
+      position: relative;
+      z-index: 2;
+    }
+
+    .sq-btn.is-last-from::before,
+    .sq-btn.is-last-to::before,
+    .sq-btn.is-selected::before,
+    .sq-btn.is-pin-ray::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .sq-btn.is-last-from::before,
+    .sq-btn.is-last-to::before {
+      background: rgba(217, 160, 91, 0.24);
+    }
+
+    .sq-btn.is-pin-ray::before {
+      background: rgba(217, 160, 91, 0.34);
+    }
+
+    .sq-btn.is-selected::before {
+      background: rgba(76, 195, 138, 0.34);
+      box-shadow: inset 0 0 0 2px var(--accent);
+    }
+
+    .sq-btn.is-pinned {
+      box-shadow: inset 0 0 0 3px var(--step);
+    }
+
+    .sq-btn.is-in-check {
+      box-shadow: inset 0 0 0 3px var(--danger);
+    }
+
+    .sq-btn.is-legal-empty::after {
+      content: "";
+      width: 26%;
+      height: 26%;
+      border-radius: 50%;
+      background: rgba(18, 17, 15, 0.34);
+      box-shadow: 0 0 0 2px rgba(76, 195, 138, 0.72);
+      position: absolute;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .sq-btn.is-legal-capture::after {
+      content: "";
+      width: 82%;
+      height: 82%;
+      border-radius: 50%;
+      border: 3px solid rgba(76, 195, 138, 0.88);
+      position: absolute;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    /* Controls & Buttons */
+    .board-actions {
+      margin-block-start: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      appearance: none;
+      border-radius: var(--radius-inner);
+      padding: 8px 12px;
+      min-block-size: 36px;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease), color 160ms var(--ease);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: 1px solid transparent;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-3);
+      border-color: var(--border-strong);
+    }
+
+    .btn-ghost[aria-pressed="true"] {
+      background: var(--step-soft);
+      border-color: var(--step);
+      color: var(--text);
+    }
+
+    .icon-svg {
+      width: 16px;
+      height: 16px;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      pointer-events: none;
+    }
+
+    .seg-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+    }
+
+    .seg-btn {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      border-radius: var(--radius-tag);
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px;
+      min-block-size: 32px;
+      cursor: pointer;
+      text-align: center;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface-3);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .settings-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .setting-row {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .setting-label {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .wall-tools {
+      margin-block-start: 16px;
+      padding-block-start: 16px;
+      border-block-start: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .wall-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Telemetry & Metrics */
+    .status-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 4px 12px;
+      border-radius: var(--radius-tag);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .status-tag .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .status-tag.is-active .dot { background: var(--accent); }
+    .status-tag.is-check .dot { background: var(--danger); }
+    .status-tag.is-warn .dot { background: var(--step); }
+
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+      margin-block-end: 12px;
+    }
+
+    .metric-cell {
+      padding: 12px;
+      border-inline-start: 1px solid var(--border);
+    }
+
+    .metric-cell:first-child {
+      border-inline-start: 0;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .metric-cell.is-accent .metric-val {
+      color: var(--accent);
+    }
+
+    .metric-label {
+      margin-block-start: 4px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .idx-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .idx-toggle input {
+      accent-color: var(--accent);
+      margin: 0;
+    }
+
+    /* Collapsible Tech Drawer */
+    .tech-drawer {
+      margin-block-start: 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+      overflow: hidden;
+    }
+
+    .tech-drawer summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .tech-drawer summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .tech-drawer summary:hover {
+      color: var(--text);
+    }
+
+    .tech-drawer[open] summary {
+      color: var(--text);
+      border-block-end: 1px solid var(--border);
+    }
+
+    .tech-drawer summary .chev {
+      transition: transform 240ms var(--ease);
+    }
+
+    .tech-drawer[open] summary .chev {
+      transform: rotate(180deg);
+    }
+
+    .drawer-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .eq-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding: 8px 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-tag);
+    }
+
+    .eq-name { color: var(--text-muted); }
+    .eq-val { color: var(--text); word-break: break-all; }
+
+    /* Move List */
+    .moves-scroll {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+      background: var(--bg);
+    }
+
+    .moves-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .moves-table td {
+      padding: 8px 12px;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .moves-table tr:last-child td {
+      border-block-end: 0;
+    }
+
+    .moves-table td.num-col {
+      width: 48px;
+      color: var(--text-faint);
+    }
+
+    .moves-table td.cur-ply {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .empty-moves {
+      padding: 16px;
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    /* Native Promotion Dialog (Modern Web Guidance compliant) */
+    dialog:modal {
+      margin: auto;
+      padding: 20px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-card);
+      background: var(--surface-1);
+      color: var(--text);
+      max-width: 360px;
+      width: calc(100% - 32px);
+      overscroll-behavior: contain;
+    }
+
+    dialog::backdrop {
+      background: rgba(10, 9, 8, 0.72);
+      overflow: hidden;
+      overscroll-behavior: contain;
+    }
+
+    dialog[open] {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .promo-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .promo-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .promo-btn {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 12px 8px;
+      border-radius: var(--radius-inner);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+    }
+
+    .promo-btn:hover {
+      background: var(--surface-3);
+      border-color: var(--accent);
+    }
+
+    .promo-btn svg {
+      width: 36px;
+      height: 36px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 960px) {
+      .main-wrap { grid-template-columns: 1fr; }
+      .setting-row { grid-template-columns: 1fr; gap: 8px; }
+      .metrics-strip { grid-template-columns: 1fr; }
+      .metric-cell { border-inline-start: 0; border-block-start: 1px solid var(--border); }
+      .metric-cell:first-child { border-block-start: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand">
+        <h1>NotStockFish</h1>
+        <p>Playable chess engine powered by 32 KB bitboard masks, POPCNT pins, and baked walls</p>
+      </div>
+      <div class="header-links">
+        <a class="header-link" href="demo.html">Algorithm visualizer</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <div id="live-announcer" class="sr-only" aria-live="polite"></div>
+
+    <!-- LEFT COLUMN: Board -->
+    <section class="card" aria-label="Chessboard">
+      <div id="strip-top" class="player-strip top-strip">
+        <div class="player-id">
+          <span class="turn-dot" aria-hidden="true"></span>
+          <span id="top-name">Engine C (Black)</span>
+        </div>
+        <div class="captures-wrap">
+          <span id="top-caps" class="captured-icons"></span>
+          <span id="top-adv" class="mat-adv"></span>
+        </div>
+      </div>
+
+      <div class="board-frame">
+        <div id="rank-labels" class="rank-labels" aria-hidden="true"></div>
+        <div id="play-board" class="chess-grid" role="grid" aria-label="Interactive 8 by 8 chess board"></div>
+        <div id="file-labels" class="file-labels" aria-hidden="true"></div>
+      </div>
+
+      <div id="strip-bottom" class="player-strip bottom-strip is-turn">
+        <div class="player-id">
+          <span class="turn-dot" aria-hidden="true"></span>
+          <span id="bottom-name">You (White)</span>
+        </div>
+        <div class="captures-wrap">
+          <span id="bottom-caps" class="captured-icons"></span>
+          <span id="bottom-adv" class="mat-adv"></span>
+        </div>
+      </div>
+
+      <div class="board-actions">
+        <button type="button" class="btn btn-ghost" id="btn-undo">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+          <span>Undo</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-flip">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+          <span>Flip board</span>
+        </button>
+        <button type="button" class="btn btn-primary" id="btn-new-game">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span>New game</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Controls, Telemetry & Moves -->
+    <div class="panel-stack">
+      <section class="card" aria-label="Match settings">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Match settings</h2>
+            <p class="sub-caption">Every move uses Engine C's precomputed BetweenSquareMask and POPCNT pin filter</p>
+          </div>
+        </div>
+
+        <div class="settings-rows">
+          <div class="setting-row">
+            <span class="setting-label">Mode</span>
+            <div class="seg-bar" role="group" aria-label="Game mode">
+              <button type="button" class="seg-btn mode-opt" data-mode="ai" aria-pressed="true">vs. Engine C</button>
+              <button type="button" class="seg-btn mode-opt" data-mode="pvp" aria-pressed="false">2 Players</button>
+              <button type="button" class="seg-btn mode-opt" data-mode="walled" aria-pressed="false">Walled chess</button>
+            </div>
+          </div>
+
+          <div class="setting-row" id="row-human-side">
+            <span class="setting-label">Play as</span>
+            <div class="seg-bar" role="group" aria-label="Choose your color">
+              <button type="button" class="seg-btn side-opt" data-side="0" aria-pressed="true">White</button>
+              <button type="button" class="seg-btn side-opt" data-side="1" aria-pressed="false">Black</button>
+            </div>
+          </div>
+
+          <div class="setting-row" id="row-difficulty">
+            <span class="setting-label">Strength</span>
+            <div class="seg-bar" role="group" aria-label="AI search strength">
+              <button type="button" class="seg-btn diff-opt" data-diff="casual" aria-pressed="false">Casual (D2)</button>
+              <button type="button" class="seg-btn diff-opt" data-diff="club" aria-pressed="true">Club (D3)</button>
+              <button type="button" class="seg-btn diff-opt" data-diff="strong" aria-pressed="false">Strong (D4)</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="wall-tools" class="wall-tools" hidden>
+          <div class="setting-label">Static wall obstacles (re-bakes 32 KB table with ~0ULL)</div>
+          <div class="wall-btn-row">
+            <button type="button" class="btn btn-ghost" id="btn-wall-paint" aria-pressed="false">Toggle walls on board</button>
+            <button type="button" class="btn btn-ghost" id="btn-wall-pillars">Center pillars</button>
+            <button type="button" class="btn btn-ghost" id="btn-wall-random">Random 10%</button>
+            <button type="button" class="btn btn-ghost" id="btn-wall-clear">Clear walls</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-label="Live Engine C telemetry">
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:12px">
+            <h2 class="card-title">Live Engine C telemetry</h2>
+            <span id="lbl-last-move" class="keycap" hidden>e2 → e4</span>
+          </div>
+          <span id="game-status-tag" class="status-tag is-active">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="game-status-text">White to move</span>
+          </span>
+        </div>
+
+        <div class="metrics-strip">
+          <div class="metric-cell">
+            <div id="met-nodes" class="metric-val">20 legal</div>
+            <div id="met-nodes-lbl" class="metric-label">Current legal moves</div>
+          </div>
+          <div class="metric-cell is-accent">
+            <div id="met-masks" class="metric-val">0 masks</div>
+            <div id="met-masks-lbl" class="metric-label">Mask AND checks</div>
+          </div>
+          <div class="metric-cell">
+            <div id="met-pins" class="metric-val">0 pinned</div>
+            <div class="metric-label">Active POPCNT pins</div>
+          </div>
+        </div>
+
+        <label class="idx-toggle">
+          <input type="checkbox" id="chk-show-pins" checked>
+          <span>Show active pin rays on board</span>
+        </label>
+
+        <details class="tech-drawer">
+          <summary>
+            <span>Under the hood: live masks, table compile time &amp; FEN</span>
+            <svg class="icon-svg chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="drawer-body">
+            <div class="eq-row">
+              <span class="eq-name">Algorithm 1 table build (32 KB)</span>
+              <span id="dbg-compile" class="eq-val">0 µs</span>
+            </div>
+            <div class="eq-row">
+              <span class="eq-name">WallMask (~0ULL baked)</span>
+              <span id="dbg-wallmask" class="eq-val">0x0000000000000000</span>
+            </div>
+            <div class="eq-row">
+              <span class="eq-name">GlobalOccupancy (allOcc)</span>
+              <span id="dbg-allocc" class="eq-val">0xFFFF00000000FFFF</span>
+            </div>
+            <div class="eq-row">
+              <span class="eq-name">Pinned pieces bitboard</span>
+              <span id="dbg-pinned" class="eq-val">0x0000000000000000</span>
+            </div>
+            <div class="eq-row">
+              <span class="eq-name">FEN</span>
+              <span id="dbg-fen" class="eq-val">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</span>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="card" aria-label="Move history">
+        <div class="card-header">
+          <h2 class="card-title">Move list</h2>
+          <span id="lbl-move-count" class="sub-caption" style="margin:0">0 plies</span>
+        </div>
+        <div id="moves-scroll" class="moves-scroll">
+          <div id="moves-empty" class="empty-moves">No moves played yet</div>
+          <table id="moves-table" class="moves-table" hidden>
+            <tbody id="moves-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Native accessible promotion modal (Modern Web Guidance compliant) -->
+  <dialog id="promo-dialog" closedby="any" aria-labelledby="promo-title">
+    <h1 id="promo-title" class="promo-title">Choose promotion piece</h1>
+    <form method="dialog" class="promo-grid">
+      <button type="submit" value="4" class="promo-btn" autofocus>
+        <span id="promo-icon-q"></span>
+        <span>Queen</span>
+      </button>
+      <button type="submit" value="3" class="promo-btn">
+        <span id="promo-icon-r"></span>
+        <span>Rook</span>
+      </button>
+      <button type="submit" value="2" class="promo-btn">
+        <span id="promo-icon-b"></span>
+        <span>Bishop</span>
+      </button>
+      <button type="submit" value="1" class="promo-btn">
+        <span id="promo-icon-n"></span>
+        <span>Knight</span>
+      </button>
+    </form>
+  </dialog>
+
+  <script>
+    "use strict";
+
+    // =========================================================================
+    // Constants & Fast 64-Bit Bitboard Primitives
+    // =========================================================================
+    const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const U64 = 0xFFFFFFFFFFFFFFFFn;
+    const PROMO_NONE = 0, PROMO_N = 1, PROMO_B = 2, PROMO_R = 3, PROMO_Q = 4;
+    const FLAG_NORMAL = 0, FLAG_DOUBLE_PUSH = 1, FLAG_EP = 2, FLAG_CASTLE = 3;
+    const FILES = "abcdefgh";
+    const sqName = (sq) => FILES[sq & 7] + ((sq >>> 3) + 1);
+    const toHex64 = (v) => "0x" + BigInt.asUintN(64, v).toString(16).toUpperCase().padStart(16, "0");
+
+    const POP16 = new Uint8Array(65536);
+    for (let i = 1; i < 65536; i++) POP16[i] = POP16[i >> 1] + (i & 1);
+
+    function popcount64(v) {
+      const lo = Number(v & 0xFFFFFFFFn);
+      const hi = Number((v >> 32n) & 0xFFFFFFFFn);
+      return POP16[lo & 0xFFFF] + POP16[(lo >>> 16) & 0xFFFF] + POP16[hi & 0xFFFF] + POP16[(hi >>> 16) & 0xFFFF];
+    }
+
+    function ctz64(v) {
+      if (v === 0n) return -1;
+      const lo = Number(v & 0xFFFFFFFFn);
+      if (lo !== 0) return 31 - Math.clz32(lo & -lo);
+      const hi = Number((v >> 32n) & 0xFFFFFFFFn);
+      return 32 + (31 - Math.clz32(hi & -hi));
+    }
+
+    // Move encoding fits safely in 24-bit positive SMI
+    const encodeMove = (from, to, promo, flag) => from | (to << 6) | (promo << 12) | (flag << 15);
+    const moveFrom = (m) => m & 63;
+    const moveTo = (m) => (m >>> 6) & 63;
+    const movePromo = (m) => (m >>> 12) & 7;
+    const moveFlag = (m) => (m >>> 15) & 3;
+
+    function moveToUci(m) {
+      const f = moveFrom(m), t = moveTo(m), p = movePromo(m);
+      const pc = p === 1 ? "n" : p === 2 ? "b" : p === 3 ? "r" : p === 4 ? "q" : "";
+      return sqName(f) + sqName(t) + pc;
+    }
+
+    // Static Tables (exact port of Tables.java)
+    const KNIGHT_ATT = new Array(64).fill(0n);
+    const KING_ATT = new Array(64).fill(0n);
+    const PAWN_ATT = [new Array(64).fill(0n), new Array(64).fill(0n)];
+    const ROOK_RAYS = new Array(64).fill(0n);
+    const BISHOP_RAYS = new Array(64).fill(0n);
+    const QUEEN_RAYS = new Array(64).fill(0n);
+    const CASTLE_MASK = new Int32Array(64).fill(15);
+
+    (() => {
+      CASTLE_MASK[0] = 15 & ~2;
+      CASTLE_MASK[4] = 15 & ~3;
+      CASTLE_MASK[7] = 15 & ~1;
+      CASTLE_MASK[56] = 15 & ~8;
+      CASTLE_MASK[60] = 15 & ~12;
+      CASTLE_MASK[63] = 15 & ~4;
+
+      const knD = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+      const kgD = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+      for (let sq = 0; sq < 64; sq++) {
+        const x = sq & 7, y = sq >>> 3;
+        let kn = 0n, kg = 0n, wp = 0n, bp = 0n, rr = 0n, br = 0n;
+        for (const [dx, dy] of knD) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8) kn |= 1n << BigInt((ny << 3) | nx);
+        }
+        for (const [dx, dy] of kgD) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < 8 && ny >= 0 && ny < 8) kg |= 1n << BigInt((ny << 3) | nx);
+        }
+        if (y + 1 < 8) {
+          if (x - 1 >= 0) wp |= 1n << BigInt(((y + 1) << 3) | (x - 1));
+          if (x + 1 < 8) wp |= 1n << BigInt(((y + 1) << 3) | (x + 1));
+        }
+        if (y - 1 >= 0) {
+          if (x - 1 >= 0) bp |= 1n << BigInt(((y - 1) << 3) | (x - 1));
+          if (x + 1 < 8) bp |= 1n << BigInt(((y - 1) << 3) | (x + 1));
+        }
+        for (let t = 0; t < 64; t++) {
+          if (t === sq) continue;
+          const tx = t & 7, ty = t >>> 3;
+          if (tx === x || ty === y) rr |= 1n << BigInt(t);
+          if (Math.abs(tx - x) === Math.abs(ty - y)) br |= 1n << BigInt(t);
+        }
+        KNIGHT_ATT[sq] = kn;
+        KING_ATT[sq] = kg;
+        PAWN_ATT[0][sq] = wp;
+        PAWN_ATT[1][sq] = bp;
+        ROOK_RAYS[sq] = rr;
+        BISHOP_RAYS[sq] = br;
+        QUEEN_RAYS[sq] = rr | br;
+      }
+    })();
+
+    // =========================================================================
+    // Piece Values & Piece-Square Tables (White sq 0=a1..63=h8)
+    // =========================================================================
+    const PIECE_VAL = [100, 320, 330, 500, 900, 20000];
+    const RANK_MIRROR_PST = (tableRank8Down) => {
+      // Converts human rank-8-down PST array into engine sq = (y*8 + x) with y=0 rank 1
+      const out = new Int16Array(64);
+      for (let y = 0; y < 8; y++) {
+        const srcRow = (7 - y) * 8;
+        for (let x = 0; x < 8; x++) out[(y << 3) | x] = tableRank8Down[srcRow + x];
+      }
+      return out;
+    };
+
+    const PST = [
+      RANK_MIRROR_PST([
+        0,  0,  0,  0,  0,  0,  0,  0,
+       50, 50, 50, 50, 50, 50, 50, 50,
+       10, 10, 20, 30, 30, 20, 10, 10,
+        5,  5, 10, 27, 27, 10,  5,  5,
+        0,  0,  0, 24, 24,  0,  0,  0,
+        5, -5,-10,  0,  0,-10, -5,  5,
+        5, 10, 10,-22,-22, 10, 10,  5,
+        0,  0,  0,  0,  0,  0,  0,  0
+      ]),
+      RANK_MIRROR_PST([
+      -50,-40,-30,-30,-30,-30,-40,-50,
+      -40,-20,  0,  0,  0,  0,-20,-40,
+      -30,  0, 10, 15, 15, 10,  0,-30,
+      -30,  5, 15, 20, 20, 15,  5,-30,
+      -30,  0, 15, 20, 20, 15,  0,-30,
+      -30,  5, 10, 15, 15, 10,  5,-30,
+      -40,-20,  0,  5,  5,  0,-20,-40,
+      -50,-40,-30,-30,-30,-30,-40,-50
+      ]),
+      RANK_MIRROR_PST([
+      -20,-10,-10,-10,-10,-10,-10,-20,
+      -10,  0,  0,  0,  0,  0,  0,-10,
+      -10,  0,  5, 10, 10,  5,  0,-10,
+      -10,  5,  5, 10, 10,  5,  5,-10,
+      -10,  0, 10, 10, 10, 10,  0,-10,
+      -10, 10, 10, 10, 10, 10, 10,-10,
+      -10,  5,  0,  0,  0,  0,  5,-10,
+      -20,-10,-10,-10,-10,-10,-10,-20
+      ]),
+      RANK_MIRROR_PST([
+        0,  0,  0,  0,  0,  0,  0,  0,
+        5, 10, 10, 10, 10, 10, 10,  5,
+       -5,  0,  0,  0,  0,  0,  0, -5,
+       -5,  0,  0,  0,  0,  0,  0, -5,
+       -5,  0,  0,  0,  0,  0,  0, -5,
+       -5,  0,  0,  0,  0,  0,  0, -5,
+       -5,  0,  0,  0,  0,  0,  0, -5,
+        0,  0,  0,  5,  5,  0,  0,  0
+      ]),
+      RANK_MIRROR_PST([
+      -20,-10,-10, -5, -5,-10,-10,-20,
+      -10,  0,  0,  0,  0,  0,  0,-10,
+      -10,  0,  5,  5,  5,  5,  0,-10,
+       -5,  0,  5,  5,  5,  5,  0, -5,
+        0,  0,  5,  5,  5,  5,  0, -5,
+      -10,  5,  5,  5,  5,  5,  0,-10,
+      -10,  0,  5,  0,  0,  0,  0,-10,
+      -20,-10,-10, -5, -5,-10,-10,-20
+      ]),
+      RANK_MIRROR_PST([
+      -30,-40,-40,-50,-50,-40,-40,-30,
+      -30,-40,-40,-50,-50,-40,-40,-30,
+      -30,-40,-40,-50,-50,-40,-40,-30,
+      -30,-40,-40,-50,-50,-40,-40,-30,
+      -20,-30,-30,-40,-40,-30,-30,-20,
+      -10,-20,-20,-20,-20,-20,-20,-10,
+       20, 20,  0,  0,  0,  0, 20, 20,
+       20, 30, 10,  0,  0, 10, 30, 20
+      ])
+    ];
+
+    // =========================================================================
+    // NotStockFish Core Engine (Algorithm 1 + Algorithm 2 + Component C)
+    // =========================================================================
+    class NotStockFishEngine {
+      constructor() {
+        this.bb = new Array(12).fill(0n);
+        this.occ = [0n, 0n];
+        this.wallMask = 0n;
+        this.allOcc = 0n;
+        this.pieceAt = new Int8Array(64).fill(-1);
+        this.side = 0;
+        this.castling = 15;
+        this.epSq = -1;
+        this.kingSq = [4, 60];
+        this.halfmoveClock = 0;
+        this.fullmoveNumber = 1;
+
+        this.betweenSquareMask = new Array(4096).fill(0n);
+        this.axisType = new Uint8Array(4096);
+        this.lastCompileTimeUs = 0;
+
+        this.pinMask = new Array(64).fill(0n);
+        this.maskChecks = 0;
+        this.compileTables(0n);
+        this.loadFen(START_FEN, 0n);
+      }
+
+      compileTables(wallMask) {
+        const t0 = performance.now();
+        this.wallMask = wallMask & U64;
+        for (let s = 0; s < 64; s++) {
+          const xs = s & 7, ys = s >>> 3;
+          const rowBase = s << 6;
+          for (let d = 0; d < 64; d++) {
+            const xd = d & 7, yd = d >>> 3;
+            const dx = xd - xs, dy = yd - ys;
+            const ortho = s !== d && (dx === 0 || dy === 0);
+            const diag = s !== d && (Math.abs(dx) === Math.abs(dy));
+            const idx = rowBase | d;
+            if (!(ortho || diag)) {
+              this.axisType[idx] = 0;
+              this.betweenSquareMask[idx] = 0n;
+              continue;
+            }
+            this.axisType[idx] = ortho ? 1 : 2;
+            const stepX = Math.sign(dx), stepY = Math.sign(dy);
+            const k = Math.max(Math.abs(dx), Math.abs(dy)) - 1;
+            let wallHit = (((wallMask >> BigInt(s)) & 1n) !== 0n) || (((wallMask >> BigInt(d)) & 1n) !== 0n);
+            let mask = 0n;
+            for (let m = 1; m <= k; m++) {
+              const inter = ((ys + m * stepY) << 3) | (xs + m * stepX);
+              mask |= 1n << BigInt(inter);
+              if (((wallMask >> BigInt(inter)) & 1n) !== 0n) wallHit = true;
+            }
+            this.betweenSquareMask[idx] = wallHit ? U64 : mask;
+          }
+        }
+        this.allOcc = this.occ[0] | this.occ[1] | this.wallMask;
+        for (let sq = 0; sq < 64; sq++) {
+          const isWall = ((this.wallMask >> BigInt(sq)) & 1n) !== 0n;
+          if (isWall) this.pieceAt[sq] = -2;
+          else if (this.pieceAt[sq] === -2) this.pieceAt[sq] = -1;
+        }
+        this.lastCompileTimeUs = Math.round((performance.now() - t0) * 1000);
+      }
+
+      loadFen(fen, wallMask = this.wallMask) {
+        this.wallMask = wallMask & U64;
+        for (let i = 0; i < 12; i++) this.bb[i] = 0n;
+        this.occ[0] = 0n;
+        this.occ[1] = 0n;
+        for (let i = 0; i < 64; i++) {
+          this.pieceAt[i] = (((this.wallMask >> BigInt(i)) & 1n) !== 0n) ? -2 : -1;
+        }
+        const parts = fen.trim().split(/\s+/);
+        const ranks = parts[0].split("/");
+        const map = { P:0, N:1, B:2, R:3, Q:4, K:5, p:6, n:7, b:8, r:9, q:10, k:11 };
+        for (let fenRank = 0; fenRank < 8; fenRank++) {
+          const y = 7 - fenRank;
+          let x = 0;
+          for (const c of ranks[fenRank]) {
+            if (c >= "1" && c <= "8") {
+              x += c.charCodeAt(0) - 48;
+            } else {
+              const p = map[c];
+              const sq = (y << 3) | x;
+              const bit = 1n << BigInt(sq);
+              this.bb[p] |= bit;
+              this.occ[p < 6 ? 0 : 1] |= bit;
+              this.pieceAt[sq] = p;
+              if (p === 5) this.kingSq[0] = sq;
+              if (p === 11) this.kingSq[1] = sq;
+              x++;
+            }
+          }
+        }
+        this.allOcc = this.occ[0] | this.occ[1] | this.wallMask;
+        this.side = parts[1] === "b" ? 1 : 0;
+        this.castling = 0;
+        if (parts[2] && parts[2] !== "-") {
+          if (parts[2].includes("K")) this.castling |= 1;
+          if (parts[2].includes("Q")) this.castling |= 2;
+          if (parts[2].includes("k")) this.castling |= 4;
+          if (parts[2].includes("q")) this.castling |= 8;
+        }
+        this.epSq = -1;
+        if (parts[3] && parts[3] !== "-") {
+          this.epSq = ((parts[3].charCodeAt(1) - 49) << 3) | (parts[3].charCodeAt(0) - 97);
+        }
+        this.halfmoveClock = parts[4] ? parseInt(parts[4], 10) || 0 : 0;
+        this.fullmoveNumber = parts[5] ? parseInt(parts[5], 10) || 1 : 1;
+      }
+
+      toFen() {
+        const chars = "PNBRQKpnbrqk";
+        let board = "";
+        for (let y = 7; y >= 0; y--) {
+          let empty = 0;
+          for (let x = 0; x < 8; x++) {
+            const p = this.pieceAt[(y << 3) | x];
+            if (p < 0) empty++;
+            else {
+              if (empty) { board += empty; empty = 0; }
+              board += chars[p];
+            }
+          }
+          if (empty) board += empty;
+          if (y > 0) board += "/";
+        }
+        let c = "";
+        if (this.castling & 1) c += "K";
+        if (this.castling & 2) c += "Q";
+        if (this.castling & 4) c += "k";
+        if (this.castling & 8) c += "q";
+        return `${board} ${this.side === 0 ? "w" : "b"} ${c || "-"} ${this.epSq >= 0 ? sqName(this.epSq) : "-"} ${this.halfmoveClock} ${this.fullmoveNumber}`;
+      }
+
+      positionKey() {
+        let key = `${this.side}|${this.castling}|${this.epSq}|`;
+        for (let i = 0; i < 12; i++) key += this.bb[i].toString(36) + ",";
+        return key;
+      }
+
+      isAttackedByMask(sq, bySide, occMask) {
+        const base = bySide * 6;
+        if ((PAWN_ATT[bySide ^ 1][sq] & this.bb[base]) !== 0n) return true;
+        if ((KNIGHT_ATT[sq] & this.bb[base + 1]) !== 0n) return true;
+        if ((KING_ATT[sq] & this.bb[base + 5]) !== 0n) return true;
+
+        const between = this.betweenSquareMask;
+        const row = sq << 6;
+        let rq = ROOK_RAYS[sq] & (this.bb[base + 3] | this.bb[base + 4]);
+        while (rq !== 0n) {
+          const q = ctz64(rq);
+          rq &= rq - 1n;
+          this.maskChecks++;
+          if ((between[row | q] & occMask) === 0n) return true;
+        }
+        let bq = BISHOP_RAYS[sq] & (this.bb[base + 2] | this.bb[base + 4]);
+        while (bq !== 0n) {
+          const q = ctz64(bq);
+          bq &= bq - 1n;
+          this.maskChecks++;
+          if ((between[row | q] & occMask) === 0n) return true;
+        }
+        return false;
+      }
+
+      isInCheck(s = this.side) {
+        return this.isAttackedByMask(this.kingSq[s], s ^ 1, this.allOcc);
+      }
+
+      isHorizontalEpLegal(k, sPawn, capSq, dEp, enemyOrthoSliders) {
+        const kRank = k >>> 3;
+        if ((sPawn >>> 3) !== kRank) return true;
+        const modOcc = (this.allOcc ^ (1n << BigInt(sPawn)) ^ (1n << BigInt(capSq))) | (1n << BigInt(dEp));
+        let rankSliders = enemyOrthoSliders & (0xFFn << BigInt(kRank << 3));
+        const kRow = k << 6;
+        const between = this.betweenSquareMask;
+        while (rankSliders !== 0n) {
+          const q = ctz64(rankSliders);
+          rankSliders &= rankSliders - 1n;
+          const bmask = between[kRow | q];
+          this.maskChecks++;
+          if (bmask !== U64 && (bmask & modOcc) === 0n) return false;
+        }
+        return true;
+      }
+
+      // Algorithm 2: 5-Stage Strictly Legal Masked Move Generation (matches BitboardEngines.java)
+      generateLegalMoves(recordAnalysis = false) {
+        const moves = [];
+        const us = this.side;
+        const them = us ^ 1;
+        const ourBase = us * 6;
+        const theirBase = them * 6;
+        const k = this.kingSq[us];
+        const friendly = this.occ[us];
+        const enemy = this.occ[them];
+        const notFriendlyOrWall = (~(friendly | this.wallMask)) & U64;
+        const between = this.betweenSquareMask;
+
+        let checkCount = 0;
+        let evasionMask = U64;
+        let pinnedBB = 0n;
+        const pinLines = recordAnalysis ? [] : null;
+
+        const enemyRQ = this.bb[theirBase + 3] | this.bb[theirBase + 4];
+        const enemyBQ = this.bb[theirBase + 2] | this.bb[theirBase + 4];
+        let snipers = (ROOK_RAYS[k] & enemyRQ) | (BISHOP_RAYS[k] & enemyBQ);
+        const kRow = k << 6;
+
+        while (snipers !== 0n) {
+          const q = ctz64(snipers);
+          snipers &= snipers - 1n;
+          const bmask = between[kRow | q];
+          this.maskChecks++;
+          if (bmask === U64) continue;
+          const blockers = bmask & this.allOcc;
+          if (blockers === 0n) {
+            checkCount++;
+            evasionMask &= (bmask | (1n << BigInt(q)));
+          } else if (popcount64(blockers) === 1 && (blockers & friendly) !== 0n) {
+            const p = ctz64(blockers);
+            pinnedBB |= blockers;
+            this.pinMask[p] = bmask | (1n << BigInt(q));
+            if (pinLines) pinLines.push({ sniperSq: q, pinnedSq: p, rayMask: this.pinMask[p] });
+          }
+        }
+
+        const knCheck = KNIGHT_ATT[k] & this.bb[theirBase + 1];
+        if (knCheck !== 0n) {
+          checkCount += popcount64(knCheck);
+          evasionMask &= knCheck;
+        }
+        const pCheck = PAWN_ATT[us][k] & this.bb[theirBase];
+        if (pCheck !== 0n) {
+          checkCount += popcount64(pCheck);
+          evasionMask &= pCheck;
+        }
+
+        // King escapes (with King removed so sliders X-ray cleanly)
+        const occNoKing = this.allOcc ^ (1n << BigInt(k));
+        let kTargets = KING_ATT[k] & notFriendlyOrWall;
+        while (kTargets !== 0n) {
+          const to = ctz64(kTargets);
+          kTargets &= kTargets - 1n;
+          if (!this.isAttackedByMask(to, them, occNoKing)) {
+            moves.push(encodeMove(k, to, 0, FLAG_NORMAL));
+          }
+        }
+
+        const analysis = recordAnalysis ? { checkCount, pinnedBB, pinLines } : null;
+        if (checkCount >= 2) return recordAnalysis ? { moves, analysis } : moves;
+
+        // Castling
+        if (checkCount === 0) {
+          if (us === 0 && k === 4) {
+            if ((this.castling & 1) !== 0 && (this.allOcc & ((1n << 5n) | (1n << 6n))) === 0n && this.pieceAt[7] === 3) {
+              if (!this.isAttackedByMask(5, 1, this.allOcc) && !this.isAttackedByMask(6, 1, this.allOcc)) {
+                moves.push(encodeMove(4, 6, 0, FLAG_CASTLE));
+              }
+            }
+            if ((this.castling & 2) !== 0 && (this.allOcc & ((1n << 1n) | (1n << 2n) | (1n << 3n))) === 0n && this.pieceAt[0] === 3) {
+              if (!this.isAttackedByMask(3, 1, this.allOcc) && !this.isAttackedByMask(2, 1, this.allOcc)) {
+                moves.push(encodeMove(4, 2, 0, FLAG_CASTLE));
+              }
+            }
+          } else if (us === 1 && k === 60) {
+            if ((this.castling & 4) !== 0 && (this.allOcc & ((1n << 61n) | (1n << 62n))) === 0n && this.pieceAt[63] === 9) {
+              if (!this.isAttackedByMask(61, 0, this.allOcc) && !this.isAttackedByMask(62, 0, this.allOcc)) {
+                moves.push(encodeMove(60, 62, 0, FLAG_CASTLE));
+              }
+            }
+            if ((this.castling & 8) !== 0 && (this.allOcc & ((1n << 57n) | (1n << 58n) | (1n << 59n))) === 0n && this.pieceAt[56] === 9) {
+              if (!this.isAttackedByMask(59, 0, this.allOcc) && !this.isAttackedByMask(58, 0, this.allOcc)) {
+                moves.push(encodeMove(60, 58, 0, FLAG_CASTLE));
+              }
+            }
+          }
+        }
+
+        // Pawns
+        let pawns = this.bb[ourBase];
+        const pushDir = us === 0 ? 8 : -8;
+        const startRank = us === 0 ? 1 : 6;
+        const promoRank = us === 0 ? 7 : 0;
+        const pushPromo = (f, t) => {
+          moves.push(encodeMove(f, t, PROMO_Q, FLAG_NORMAL));
+          moves.push(encodeMove(f, t, PROMO_R, FLAG_NORMAL));
+          moves.push(encodeMove(f, t, PROMO_B, FLAG_NORMAL));
+          moves.push(encodeMove(f, t, PROMO_N, FLAG_NORMAL));
+        };
+
+        while (pawns !== 0n) {
+          const from = ctz64(pawns);
+          pawns &= pawns - 1n;
+          const pm = ((pinnedBB & (1n << BigInt(from))) !== 0n) ? this.pinMask[from] : U64;
+          const allowed = evasionMask & pm;
+
+          const one = from + pushDir;
+          if (one >= 0 && one < 64 && (this.allOcc & (1n << BigInt(one))) === 0n) {
+            if (((1n << BigInt(one)) & allowed) !== 0n) {
+              if ((one >>> 3) === promoRank) pushPromo(from, one);
+              else moves.push(encodeMove(from, one, 0, FLAG_NORMAL));
+            }
+            if ((from >>> 3) === startRank) {
+              const two = one + pushDir;
+              if ((this.allOcc & (1n << BigInt(two))) === 0n && ((1n << BigInt(two)) & allowed) !== 0n) {
+                moves.push(encodeMove(from, two, 0, FLAG_DOUBLE_PUSH));
+              }
+            }
+          }
+
+          let capTargets = PAWN_ATT[us][from] & enemy & allowed;
+          while (capTargets !== 0n) {
+            const to = ctz64(capTargets);
+            capTargets &= capTargets - 1n;
+            if ((to >>> 3) === promoRank) pushPromo(from, to);
+            else moves.push(encodeMove(from, to, 0, FLAG_NORMAL));
+          }
+
+          if (this.epSq !== -1 && (PAWN_ATT[us][from] & (1n << BigInt(this.epSq))) !== 0n && (this.allOcc & (1n << BigInt(this.epSq))) === 0n) {
+            const epBit = 1n << BigInt(this.epSq);
+            const capSq = us === 0 ? this.epSq - 8 : this.epSq + 8;
+            const capBit = 1n << BigInt(capSq);
+            const pinOk = (epBit & pm) !== 0n;
+            const evadeOk = checkCount === 0 || (((epBit | capBit) & evasionMask) !== 0n);
+            if (pinOk && evadeOk && this.isHorizontalEpLegal(k, from, capSq, this.epSq, enemyRQ)) {
+              moves.push(encodeMove(from, this.epSq, 0, FLAG_EP));
+            }
+          }
+        }
+
+        // Knights (Eq. 6 collapses pinned knights automatically to 0n)
+        let knights = this.bb[ourBase + 1];
+        while (knights !== 0n) {
+          const from = ctz64(knights);
+          knights &= knights - 1n;
+          const pm = ((pinnedBB & (1n << BigInt(from))) !== 0n) ? this.pinMask[from] : U64;
+          let targets = KNIGHT_ATT[from] & notFriendlyOrWall & evasionMask & pm;
+          while (targets !== 0n) {
+            const to = ctz64(targets);
+            targets &= targets - 1n;
+            moves.push(encodeMove(from, to, 0, FLAG_NORMAL));
+          }
+        }
+
+        // Sliders (Bishops, Rooks, Queens via single BetweenSquareMask & allOcc instruction)
+        const genSliders = (bbVal, rays) => {
+          let pcs = bbVal;
+          while (pcs !== 0n) {
+            const from = ctz64(pcs);
+            pcs &= pcs - 1n;
+            const pm = ((pinnedBB & (1n << BigInt(from))) !== 0n) ? this.pinMask[from] : U64;
+            let targets = rays[from] & notFriendlyOrWall & evasionMask & pm;
+            const row = from << 6;
+            while (targets !== 0n) {
+              const to = ctz64(targets);
+              targets &= targets - 1n;
+              this.maskChecks++;
+              if ((between[row | to] & this.allOcc) === 0n) {
+                moves.push(encodeMove(from, to, 0, FLAG_NORMAL));
+              }
+            }
+          }
+        };
+
+        genSliders(this.bb[ourBase + 2], BISHOP_RAYS);
+        genSliders(this.bb[ourBase + 3], ROOK_RAYS);
+        genSliders(this.bb[ourBase + 4], QUEEN_RAYS);
+
+        return recordAnalysis ? { moves, analysis } : moves;
+      }
+
+      makeMove(move) {
+        const from = moveFrom(move);
+        const to = moveTo(move);
+        const promo = movePromo(move);
+        const flag = moveFlag(move);
+
+        const us = this.side;
+        const them = us ^ 1;
+        const mover = this.pieceAt[from];
+        const cap = this.pieceAt[to];
+        const undo = {
+          castling: this.castling,
+          epSq: this.epSq,
+          halfmoveClock: this.halfmoveClock,
+          fullmoveNumber: this.fullmoveNumber,
+          k0: this.kingSq[0],
+          k1: this.kingSq[1],
+          cap
+        };
+
+        const fromBit = 1n << BigInt(from);
+        const toBit = 1n << BigInt(to);
+
+        this.bb[mover] ^= fromBit;
+        this.occ[us] ^= fromBit;
+        this.pieceAt[from] = -1;
+
+        if (flag === FLAG_EP) {
+          const capSq = us === 0 ? to - 8 : to + 8;
+          const epCapPiece = this.pieceAt[capSq];
+          undo.cap = epCapPiece;
+          const capBit = 1n << BigInt(capSq);
+          this.bb[epCapPiece] ^= capBit;
+          this.occ[them] ^= capBit;
+          this.pieceAt[capSq] = -1;
+        } else if (cap >= 0) {
+          this.bb[cap] ^= toBit;
+          this.occ[them] ^= toBit;
+        } else if (flag === FLAG_CASTLE) {
+          const rFrom = (to & 7) === 6 ? to + 1 : to - 2;
+          const rTo = (to & 7) === 6 ? to - 1 : to + 1;
+          const rPiece = this.pieceAt[rFrom];
+          const rFlip = (1n << BigInt(rFrom)) | (1n << BigInt(rTo));
+          this.bb[rPiece] ^= rFlip;
+          this.occ[us] ^= rFlip;
+          this.pieceAt[rFrom] = -1;
+          this.pieceAt[rTo] = rPiece;
+        }
+
+        const placed = promo !== 0 ? (us * 6 + promo) : mover;
+        this.bb[placed] |= toBit;
+        this.occ[us] |= toBit;
+        this.pieceAt[to] = placed;
+
+        if (mover === 5) this.kingSq[0] = to;
+        else if (mover === 11) this.kingSq[1] = to;
+
+        this.allOcc = this.occ[0] | this.occ[1] | this.wallMask;
+        this.castling &= CASTLE_MASK[from] & CASTLE_MASK[to];
+        this.epSq = flag === FLAG_DOUBLE_PUSH ? ((from + to) >>> 1) : -1;
+        this.halfmoveClock = (mover === 0 || mover === 6 || cap >= 0 || flag === FLAG_EP) ? 0 : this.halfmoveClock + 1;
+        if (us === 1) this.fullmoveNumber++;
+        this.side = them;
+        return undo;
+      }
+
+      unmakeMove(move, undo) {
+        this.side ^= 1;
+        const us = this.side;
+        const them = us ^ 1;
+        const from = moveFrom(move);
+        const to = moveTo(move);
+        const promo = movePromo(move);
+        const flag = moveFlag(move);
+
+        const fromBit = 1n << BigInt(from);
+        const toBit = 1n << BigInt(to);
+        const placed = this.pieceAt[to];
+        const mover = promo !== 0 ? (us * 6) : placed;
+
+        this.bb[placed] ^= toBit;
+        this.occ[us] ^= toBit;
+        this.bb[mover] |= fromBit;
+        this.occ[us] |= fromBit;
+        this.pieceAt[from] = mover;
+
+        if (flag === FLAG_EP) {
+          this.pieceAt[to] = -1;
+          const capSq = us === 0 ? to - 8 : to + 8;
+          const epCapPiece = undo.cap;
+          const capBit = 1n << BigInt(capSq);
+          this.bb[epCapPiece] |= capBit;
+          this.occ[them] |= capBit;
+          this.pieceAt[capSq] = epCapPiece;
+        } else {
+          const cap = undo.cap;
+          this.pieceAt[to] = cap;
+          if (cap >= 0) {
+            this.bb[cap] |= toBit;
+            this.occ[them] |= toBit;
+          } else if (flag === FLAG_CASTLE) {
+            const rFrom = (to & 7) === 6 ? to + 1 : to - 2;
+            const rTo = (to & 7) === 6 ? to - 1 : to + 1;
+            const rPiece = this.pieceAt[rTo];
+            const rFlip = (1n << BigInt(rFrom)) | (1n << BigInt(rTo));
+            this.bb[rPiece] ^= rFlip;
+            this.occ[us] ^= rFlip;
+            this.pieceAt[rTo] = -1;
+            this.pieceAt[rFrom] = rPiece;
+          }
+        }
+
+        this.allOcc = this.occ[0] | this.occ[1] | this.wallMask;
+        this.castling = undo.castling;
+        this.epSq = undo.epSq;
+        this.halfmoveClock = undo.halfmoveClock;
+        this.fullmoveNumber = undo.fullmoveNumber;
+        this.kingSq[0] = undo.k0;
+        this.kingSq[1] = undo.k1;
+      }
+
+      perft(depth) {
+        const moves = this.generateLegalMoves(false);
+        if (depth === 1) return moves.length;
+        if (depth === 0) return 1;
+        let nodes = 0;
+        for (let i = 0; i < moves.length; i++) {
+          const u = this.makeMove(moves[i]);
+          nodes += this.perft(depth - 1);
+          this.unmakeMove(moves[i], u);
+        }
+        return nodes;
+      }
+
+      isInsufficientMaterial() {
+        if ((this.bb[0] | this.bb[3] | this.bb[4] | this.bb[6] | this.bb[9] | this.bb[10]) !== 0n) return false;
+        const wMinors = popcount64(this.bb[1] | this.bb[2]);
+        const bMinors = popcount64(this.bb[7] | this.bb[8]);
+        return wMinors <= 1 && bMinors <= 1 && !(wMinors === 1 && bMinors === 1);
+      }
+
+      evaluate() {
+        let score = 0;
+        for (let t = 0; t < 6; t++) {
+          let wp = this.bb[t];
+          while (wp !== 0n) {
+            const sq = ctz64(wp);
+            wp &= wp - 1n;
+            score += PIECE_VAL[t] + PST[t][sq];
+          }
+          let bp = this.bb[t + 6];
+          while (bp !== 0n) {
+            const sq = ctz64(bp);
+            bp &= bp - 1n;
+            score -= PIECE_VAL[t] + PST[t][sq ^ 56];
+          }
+        }
+        return this.side === 0 ? score : -score;
+      }
+
+      scoreMove(m) {
+        const to = moveTo(m);
+        const cap = this.pieceAt[to];
+        const flag = moveFlag(m);
+        let s = 0;
+        if (cap >= 0) s += 10000 + PIECE_VAL[cap % 6] * 10 - PIECE_VAL[this.pieceAt[moveFrom(m)] % 6];
+        else if (flag === FLAG_EP) s += 10900;
+        const p = movePromo(m);
+        if (p) s += 8000 + PIECE_VAL[p];
+        return s;
+      }
+
+      orderMoves(moves) {
+        if (moves.length <= 1) return;
+        const scores = moves.map((m) => this.scoreMove(m));
+        for (let i = 1; i < moves.length; i++) {
+          const mv = moves[i], sv = scores[i];
+          let j = i - 1;
+          while (j >= 0 && scores[j] < sv) {
+            moves[j + 1] = moves[j];
+            scores[j + 1] = scores[j];
+            j--;
+          }
+          moves[j + 1] = mv;
+          scores[j + 1] = sv;
+        }
+      }
+
+      searchBestMove(maxDepth = 3, timeBudgetMs = 900) {
+        const startMs = performance.now();
+        this.maskChecks = 0;
+        let nodes = 0;
+        let aborted = false;
+
+        const qsearch = (alpha, beta, qPly) => {
+          nodes++;
+          if ((nodes & 1023) === 0 && (performance.now() - startMs) >= timeBudgetMs) {
+            aborted = true;
+            return alpha;
+          }
+          const standPat = this.evaluate();
+          if (standPat >= beta) return beta;
+          if (alpha < standPat) alpha = standPat;
+          if (qPly >= 4) return alpha;
+
+          const all = this.generateLegalMoves(false);
+          if (all.length === 0) return this.isInCheck() ? -20000 - (10 - qPly) : 0;
+
+          const caps = all.filter((m) => this.pieceAt[moveTo(m)] >= 0 || moveFlag(m) === FLAG_EP || movePromo(m) !== 0);
+          this.orderMoves(caps);
+          for (let i = 0; i < caps.length; i++) {
+            const u = this.makeMove(caps[i]);
+            const sc = -qsearch(-beta, -alpha, qPly + 1);
+            this.unmakeMove(caps[i], u);
+            if (aborted) return alpha;
+            if (sc >= beta) return beta;
+            if (sc > alpha) alpha = sc;
+          }
+          return alpha;
+        };
+
+        const negamax = (depth, ply, alpha, beta) => {
+          nodes++;
+          if ((nodes & 1023) === 0 && ply > 0 && (performance.now() - startMs) >= timeBudgetMs) {
+            aborted = true;
+            return alpha;
+          }
+          const moves = this.generateLegalMoves(false);
+          if (moves.length === 0) {
+            return this.isInCheck() ? (-20000 + ply) : 0;
+          }
+          if (depth <= 0) return qsearch(alpha, beta, 0);
+
+          this.orderMoves(moves);
+          let best = -30000;
+          for (let i = 0; i < moves.length; i++) {
+            const u = this.makeMove(moves[i]);
+            const sc = -negamax(depth - 1, ply + 1, -beta, -alpha);
+            this.unmakeMove(moves[i], u);
+            if (aborted) return best;
+            if (sc > best) best = sc;
+            if (sc > alpha) alpha = sc;
+            if (alpha >= beta) break;
+          }
+          return best;
+        };
+
+        const rootMoves = this.generateLegalMoves(false);
+        if (rootMoves.length === 0) {
+          return { move: 0, scoreCp: 0, depth: 0, nodes: 0, maskChecks: this.maskChecks, elapsedMs: 0, nps: 0 };
+        }
+        this.orderMoves(rootMoves);
+
+        let bestMove = rootMoves[0];
+        let bestScore = -30000;
+        let completedDepth = 0;
+
+        for (let d = 1; d <= maxDepth; d++) {
+          let iterBestMove = rootMoves[0];
+          let iterBestScore = -30000;
+          let alpha = -30000;
+          const beta = 30000;
+          for (let i = 0; i < rootMoves.length; i++) {
+            const m = rootMoves[i];
+            const u = this.makeMove(m);
+            const sc = -negamax(d - 1, 1, -beta, -alpha);
+            this.unmakeMove(m, u);
+            if (aborted) break;
+            if (sc > iterBestScore) {
+              iterBestScore = sc;
+              iterBestMove = m;
+            }
+            if (sc > alpha) alpha = sc;
+          }
+          if (!aborted || d === 1) {
+            bestMove = iterBestMove;
+            bestScore = iterBestScore;
+            completedDepth = d;
+            // Move bestMove to index 0 for PV ordering next depth
+            const bi = rootMoves.indexOf(bestMove);
+            if (bi > 0) {
+              rootMoves.splice(bi, 1);
+              rootMoves.unshift(bestMove);
+            }
+          }
+          if (aborted || Math.abs(bestScore) > 19000) break;
+        }
+
+        const elapsedMs = Math.max(1, performance.now() - startMs);
+        return {
+          move: bestMove,
+          scoreCp: bestScore,
+          depth: completedDepth,
+          nodes,
+          maskChecks: this.maskChecks,
+          elapsedMs: Math.round(elapsedMs),
+          nps: Math.round((nodes / elapsedMs) * 1000)
+        };
+      }
+
+      moveToSan(move, legalMoves) {
+        const from = moveFrom(move), to = moveTo(move), flag = moveFlag(move), promo = movePromo(move);
+        const mover = this.pieceAt[from];
+        const kind = mover % 6;
+        const cap = this.pieceAt[to] >= 0 || flag === FLAG_EP;
+        let san = "";
+
+        if (flag === FLAG_CASTLE) {
+          san = (to & 7) === 6 ? "O-O" : "O-O-O";
+        } else if (kind === 0) {
+          if (cap) san += FILES[from & 7] + "x";
+          san += sqName(to);
+          if (promo) san += "=" + ["", "N", "B", "R", "Q"][promo];
+        } else {
+          san += ["", "N", "B", "R", "Q", "K"][kind];
+          const sameType = legalMoves.filter((m) => m !== move && moveTo(m) === to && this.pieceAt[moveFrom(m)] === mover);
+          if (sameType.length > 0) {
+            const needFile = sameType.some((m) => (moveFrom(m) & 7) !== (from & 7));
+            const needRank = sameType.some((m) => (moveFrom(m) >>> 3) !== (from >>> 3));
+            const shareFile = sameType.some((m) => (moveFrom(m) & 7) === (from & 7));
+            if (needFile && !shareFile) san += FILES[from & 7];
+            else if (shareFile && needRank) san += ((from >>> 3) + 1);
+            else san += sqName(from);
+          }
+          if (cap) san += "x";
+          san += sqName(to);
+        }
+
+        const u = this.makeMove(move);
+        const inChk = this.isInCheck();
+        const nextMoves = inChk ? this.generateLegalMoves(false) : null;
+        this.unmakeMove(move, u);
+        if (inChk) san += (nextMoves.length === 0 ? "#" : "+");
+        return san;
+      }
+    }
+
+    // =========================================================================
+    // Crisp Flat Inline SVG Chess Pieces & Wall Tile
+    // =========================================================================
+    const PIECE_SHAPES = {
+      K: '<path d="M22.5 11.6V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z"/><path d="M11.5 30c5.5-3 15.5-3 21 0M11.5 33.5c5.5-3 15.5-3 21 0M11.5 37c5.5-3 15.5-3 21 0"/>',
+      Q: '<circle cx="6" cy="12" r="2.3"/><circle cx="14" cy="9" r="2.3"/><circle cx="22.5" cy="8" r="2.3"/><circle cx="31" cy="9" r="2.3"/><circle cx="39" cy="12" r="2.3"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-13.5V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/>',
+      R: '<path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3"/><path d="M31 17v12.5H14V17"/><path d="M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M11 14h23"/>',
+      B: '<path d="M9 36c3.4-1 10.1.4 13.5-2 3.4 2.4 10.1 1 13.5 2 0 0 1.6.5 3 2-.7 1-1.6 1-3 .5-3.4-1-10.1.5-13.5-1-3.4 1.5-10.1 0-13.5 1-1.4.5-2.3.5-3-.5 1.4-2 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.4"/><path d="M17.5 26h10M15 30h15M22.5 15.5v5M20 18h5"/>',
+      N: '<path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21"/><path d="M24 18c.4 2.9-5.5 7.4-8 9-3 2-2.8 4.3-5 4-1-.9 1.4-3 0-3-1 0 .2 1.2-1 2-1 0-4 1-4-4 0-2 6-12 6-12s1.9-1.9 2-3.5c-.7-1-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.8-2 2.5-3c1 0 1 3 1 3"/>',
+      P: '<path d="M22.5 9c-2.2 0-4 1.8-4 4 0 .9.3 1.7.8 2.4-1.9 1.1-3.3 3.2-3.3 5.6 0 2 1 3.8 2.4 5-3 1-7.4 5.5-7.4 13.5h23c0-8-4.4-12.5-7.4-13.5 1.4-1.2 2.4-3 2.4-5 0-2.4-1.4-4.5-3.3-5.6.5-.7.8-1.5.8-2.4 0-2.2-1.8-4-4-4z"/>'
+    };
+    const PIECE_KIND = ["P","N","B","R","Q","K","P","N","B","R","Q","K"];
+
+    function pieceSvg(pieceIdx, cls = "") {
+      const side = pieceIdx < 6 ? "w" : "b";
+      const kind = PIECE_KIND[pieceIdx];
+      const fill = side === "w" ? "#f7f3eb" : "#1c1916";
+      const stroke = side === "w" ? "#241f1a" : "#c9bfb0";
+      return `<svg class="${cls}" viewBox="0 0 45 45" aria-hidden="true"><g fill="${fill}" stroke="${stroke}" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${PIECE_SHAPES[kind]}</g></svg>`;
+    }
+
+    function wallSvg() {
+      return `<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="#8a847a" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="9.5" x2="21" y2="9.5"/><line x1="3" y1="14.5" x2="21" y2="14.5"/><line x1="9" y1="4" x2="9" y2="9.5"/><line x1="15" y1="9.5" x2="15" y2="14.5"/><line x1="9" y1="14.5" x2="9" y2="20"/></g></svg>`;
+    }
+
+    // =========================================================================
+    // Application State & Controller
+    // =========================================================================
+    const engine = new NotStockFishEngine();
+    const DIFF_CFG = {
+      casual: { depth: 2, ms: 350 },
+      club:   { depth: 3, ms: 850 },
+      strong: { depth: 4, ms: 1600 }
+    };
+
+    const app = {
+      mode: "ai",          // "ai" | "pvp" | "walled"
+      humanSide: 0,        // 0=White, 1=Black
+      difficulty: "club",
+      flipped: false,
+      selectedSq: -1,
+      wallPaintMode: false,
+      showPins: true,
+      aiThinking: false,
+      aiTimer: null,
+      history: [],         // { move, san, undo }
+      repCounts: new Map(),
+      lastSearchStats: null,
+      gameOver: null       // null | { text, tone }
+    };
+
+    function announce(msg) {
+      const el = document.getElementById("live-announcer");
+      if (el) el.textContent = msg;
+    }
+
+    // Progressive light-dismiss fallback for <dialog closedby="any">
+    if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+      const promoDlg = document.getElementById("promo-dialog");
+      if (promoDlg) {
+        const outside = (e, d) => {
+          const r = d.getBoundingClientRect();
+          return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOut = false;
+        promoDlg.addEventListener("pointerdown", (e) => { pressedOut = outside(e, promoDlg); });
+        promoDlg.addEventListener("pointerup", (e) => { if (pressedOut && outside(e, promoDlg)) promoDlg.close(""); });
+      }
+    }
+
+    function askPromotionPiece(side) {
+      const dlg = document.getElementById("promo-dialog");
+      const base = side * 6;
+      document.getElementById("promo-icon-q").innerHTML = pieceSvg(base + 4);
+      document.getElementById("promo-icon-r").innerHTML = pieceSvg(base + 3);
+      document.getElementById("promo-icon-b").innerHTML = pieceSvg(base + 2);
+      document.getElementById("promo-icon-n").innerHTML = pieceSvg(base + 1);
+
+      return new Promise((resolve) => {
+        const onClose = () => {
+          const val = dlg.returnValue ? parseInt(dlg.returnValue, 10) : 0;
+          dlg.returnValue = "";
+          dlg.removeEventListener("close", onClose);
+          resolve(val);
+        };
+        dlg.addEventListener("close", onClose);
+        dlg.showModal();
+      });
+    }
+
+    function isAiTurn() {
+      return app.mode !== "pvp" && engine.side !== app.humanSide && !app.gameOver;
+    }
+
+    function evaluateGameState(legalCount, inCheck) {
+      if (legalCount === 0) {
+        if (inCheck) {
+          const winner = engine.side === 0 ? "Black" : "White";
+          return { text: `Checkmate · ${winner} wins`, tone: "is-check" };
+        }
+        return { text: "Draw · Stalemate", tone: "is-warn" };
+      }
+      if (engine.halfmoveClock >= 100) return { text: "Draw · 50-move rule", tone: "is-warn" };
+      if (engine.isInsufficientMaterial()) return { text: "Draw · Insufficient material", tone: "is-warn" };
+      const rep = app.repCounts.get(engine.positionKey()) || 0;
+      if (rep >= 3) return { text: "Draw · Threefold repetition", tone: "is-warn" };
+      return null;
+    }
+
+    function commitMove(move, legalMoves) {
+      const san = engine.moveToSan(move, legalMoves);
+      const undo = engine.makeMove(move);
+      app.history.push({ move, san, undo });
+      const key = engine.positionKey();
+      app.repCounts.set(key, (app.repCounts.get(key) || 0) + 1);
+      app.selectedSq = -1;
+      app.wallPaintMode = false;
+      document.getElementById("btn-wall-paint").setAttribute("aria-pressed", "false");
+      renderGame();
+      announce(`Played ${san}`);
+      maybeRunAiTurn();
+    }
+
+    async function handleSquareClick(sq) {
+      if (app.aiThinking) return;
+
+      if (app.mode === "walled" && app.wallPaintMode) {
+        if (engine.pieceAt[sq] >= 0) {
+          announce("Cannot place a wall on an occupied square");
+          return;
+        }
+        const bit = 1n << BigInt(sq);
+        const nextMask = engine.wallMask ^ bit;
+        engine.compileTables(nextMask);
+        // Ensure wall didn't invalidate EP square
+        if (engine.epSq >= 0 && ((nextMask >> BigInt(engine.epSq)) & 1n) !== 0n) engine.epSq = -1;
+        renderGame();
+        announce(`Toggled wall on ${sqName(sq)}`);
+        return;
+      }
+
+      if (app.gameOver || isAiTurn()) return;
+
+      const allMoves = engine.generateLegalMoves(false);
+
+      if (app.selectedSq !== -1) {
+        const matching = allMoves.filter((m) => moveFrom(m) === app.selectedSq && moveTo(m) === sq);
+        if (matching.length === 1) {
+          commitMove(matching[0], allMoves);
+          return;
+        }
+        if (matching.length > 1) {
+          const promoChoice = await askPromotionPiece(engine.side);
+          if (promoChoice >= 1 && promoChoice <= 4) {
+            const chosen = matching.find((m) => movePromo(m) === promoChoice);
+            if (chosen) commitMove(chosen, allMoves);
+          } else {
+            app.selectedSq = -1;
+            renderGame();
+          }
+          return;
+        }
+      }
+
+      const clickedPiece = engine.pieceAt[sq];
+      if (clickedPiece >= 0 && (clickedPiece < 6 ? 0 : 1) === engine.side) {
+        app.selectedSq = app.selectedSq === sq ? -1 : sq;
+      } else {
+        app.selectedSq = -1;
+      }
+      renderGame();
+    }
+
+    function maybeRunAiTurn() {
+      clearTimeout(app.aiTimer);
+      if (!isAiTurn()) return;
+      app.aiThinking = true;
+      updateStatusOnly("Engine C is thinking", "is-warn");
+
+      app.aiTimer = setTimeout(() => {
+        const cfg = DIFF_CFG[app.difficulty];
+        const preMoves = engine.generateLegalMoves(false);
+        const res = engine.searchBestMove(cfg.depth, cfg.ms);
+        app.aiThinking = false;
+        if (res.move) {
+          app.lastSearchStats = res;
+          commitMove(res.move, preMoves);
+        } else {
+          renderGame();
+        }
+      }, 28);
+    }
+
+    function updateStatusOnly(text, tone) {
+      const tag = document.getElementById("game-status-tag");
+      const lbl = document.getElementById("game-status-text");
+      tag.className = "status-tag " + tone;
+      lbl.textContent = text;
+    }
+
+    function renderCapturesAndMaterial() {
+      const startCounts = [8, 2, 2, 2, 1, 1, 8, 2, 2, 2, 1, 1];
+      const curCounts = new Int8Array(12);
+      let wMat = 0, bMat = 0;
+      for (let sq = 0; sq < 64; sq++) {
+        const p = engine.pieceAt[sq];
+        if (p >= 0) {
+          curCounts[p]++;
+          if (p < 5) wMat += PIECE_VAL[p];
+          else if (p >= 6 && p < 11) bMat += PIECE_VAL[p - 6];
+        }
+      }
+
+      const renderCaps = (sideIdx) => {
+        // Pieces captured BY sideIdx (so missing enemy pieces)
+        const base = (sideIdx ^ 1) * 6;
+        let html = "";
+        for (const t of [4, 3, 2, 1, 0]) {
+          const missing = Math.max(0, startCounts[base + t] - curCounts[base + t]);
+          for (let i = 0; i < missing; i++) html += pieceSvg(base + t, "cap-mini");
+        }
+        return html;
+      };
+
+      const topSide = app.flipped ? 0 : 1;
+      const botSide = app.flipped ? 1 : 0;
+
+      const labelFor = (s) => {
+        const col = s === 0 ? "White" : "Black";
+        if (app.mode === "pvp") return `Player ${s === 0 ? 1 : 2} (${col})`;
+        return s === app.humanSide ? `You (${col})` : `Engine C (${col})`;
+      };
+
+      document.getElementById("top-name").textContent = labelFor(topSide);
+      document.getElementById("bottom-name").textContent = labelFor(botSide);
+      document.getElementById("top-caps").innerHTML = renderCaps(topSide);
+      document.getElementById("bottom-caps").innerHTML = renderCaps(botSide);
+
+      const diffTop = topSide === 0 ? (wMat - bMat) : (bMat - wMat);
+      const diffBot = -diffTop;
+      document.getElementById("top-adv").textContent = diffTop >= 100 ? `+${Math.round(diffTop / 100)}` : "";
+      document.getElementById("bottom-adv").textContent = diffBot >= 100 ? `+${Math.round(diffBot / 100)}` : "";
+
+      document.getElementById("strip-top").classList.toggle("is-turn", !app.gameOver && engine.side === topSide);
+      document.getElementById("strip-bottom").classList.toggle("is-turn", !app.gameOver && engine.side === botSide);
+    }
+
+    function renderMoveList() {
+      const emptyEl = document.getElementById("moves-empty");
+      const tableEl = document.getElementById("moves-table");
+      const tbody = document.getElementById("moves-body");
+      document.getElementById("lbl-move-count").textContent = `${app.history.length} plies`;
+
+      if (app.history.length === 0) {
+        emptyEl.hidden = false;
+        tableEl.hidden = true;
+        tbody.innerHTML = "";
+        return;
+      }
+
+      emptyEl.hidden = true;
+      tableEl.hidden = false;
+      let rowsHtml = "";
+      for (let i = 0; i < app.history.length; i += 2) {
+        const moveNum = (i >> 1) + 1;
+        const w = app.history[i];
+        const b = app.history[i + 1];
+        const wCls = i === app.history.length - 1 ? "cur-ply" : "";
+        const bCls = i + 1 === app.history.length - 1 ? "cur-ply" : "";
+        rowsHtml += `<tr><td class="num-col">${moveNum}.</td><td class="${wCls}">${w.san}</td><td class="${bCls}">${b ? b.san : ""}</td></tr>`;
+      }
+      tbody.innerHTML = rowsHtml;
+      const scroller = document.getElementById("moves-scroll");
+      scroller.scrollTop = scroller.scrollHeight;
+    }
+
+    function renderGame() {
+      engine.maskChecks = 0;
+      const { moves, analysis } = engine.generateLegalMoves(true);
+      const genMaskChecks = engine.maskChecks;
+      const inCheck = engine.isInCheck();
+      app.gameOver = evaluateGameState(moves.length, inCheck);
+
+      // Rank and file labels aligned with orientation
+      const ranksHtml = [];
+      const filesHtml = [];
+      for (let idx = 0; idx < 8; idx++) {
+        const r = app.flipped ? idx + 1 : 8 - idx;
+        const f = app.flipped ? 7 - idx : idx;
+        ranksHtml.push(`<span>${r}</span>`);
+        filesHtml.push(`<span>${FILES[f]}</span>`);
+      }
+      document.getElementById("rank-labels").innerHTML = ranksHtml.join("");
+      document.getElementById("file-labels").innerHTML = filesHtml.join("");
+
+      const selectedTargets = new Set();
+      if (app.selectedSq !== -1) {
+        for (const m of moves) {
+          if (moveFrom(m) === app.selectedSq) selectedTargets.add(moveTo(m));
+        }
+      }
+
+      let pinRayUnion = 0n;
+      if (app.showPins && analysis.pinLines.length > 0) {
+        for (const pl of analysis.pinLines) pinRayUnion |= pl.rayMask | (1n << BigInt(pl.sniperSq));
+      }
+
+      const lastEntry = app.history.length > 0 ? app.history[app.history.length - 1] : null;
+      const lastFrom = lastEntry ? moveFrom(lastEntry.move) : -1;
+      const lastTo = lastEntry ? moveTo(lastEntry.move) : -1;
+      const ourKingSq = engine.kingSq[engine.side];
+
+      const boardEl = document.getElementById("play-board");
+      boardEl.innerHTML = "";
+      for (let rr = 0; rr < 8; rr++) {
+        const r = app.flipped ? rr : 7 - rr;
+        for (let ff = 0; ff < 8; ff++) {
+          const f = app.flipped ? 7 - ff : ff;
+          const sq = (r << 3) | f;
+          const bit = 1n << BigInt(sq);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "sq-btn " + ((r + f) % 2 === 1 ? "light" : "dark");
+
+          const p = engine.pieceAt[sq];
+          if (p === -2) {
+            btn.classList.add("is-wall");
+            btn.innerHTML = wallSvg();
+          } else if (p >= 0) {
+            btn.innerHTML = pieceSvg(p);
+          }
+
+          if (sq === lastFrom) btn.classList.add("is-last-from");
+          if (sq === lastTo) btn.classList.add("is-last-to");
+          if (sq === app.selectedSq) btn.classList.add("is-selected");
+          if (app.showPins && (pinRayUnion & bit) !== 0n) btn.classList.add("is-pin-ray");
+          if (app.showPins && (analysis.pinnedBB & bit) !== 0n) btn.classList.add("is-pinned");
+          if (inCheck && sq === ourKingSq) btn.classList.add("is-in-check");
+
+          if (selectedTargets.has(sq)) {
+            const isEp = p < 0 && engine.epSq === sq && (engine.pieceAt[app.selectedSq] % 6 === 0);
+            btn.classList.add(p >= 0 || isEp ? "is-legal-capture" : "is-legal-empty");
+          }
+
+          btn.setAttribute("aria-label", `Square ${sqName(sq)}`);
+          btn.addEventListener("click", () => handleSquareClick(sq));
+          boardEl.appendChild(btn);
+        }
+      }
+
+      // Status & Telemetry
+      const lastBadge = document.getElementById("lbl-last-move");
+      if (lastEntry) {
+        lastBadge.hidden = false;
+        lastBadge.textContent = `${sqName(lastFrom)} → ${sqName(lastTo)}`;
+      } else {
+        lastBadge.hidden = true;
+      }
+
+      if (app.gameOver) {
+        updateStatusOnly(app.gameOver.text, app.gameOver.tone);
+      } else if (inCheck) {
+        updateStatusOnly(`${engine.side === 0 ? "White" : "Black"} in check`, "is-check");
+      } else {
+        updateStatusOnly(`${engine.side === 0 ? "White" : "Black"} to move`, "is-active");
+      }
+
+      if (app.lastSearchStats && app.mode !== "pvp") {
+        document.getElementById("met-nodes").textContent = `${app.lastSearchStats.nodes.toLocaleString()} (D${app.lastSearchStats.depth})`;
+        document.getElementById("met-nodes-lbl").textContent = `AI search in ${app.lastSearchStats.elapsedMs} ms`;
+        document.getElementById("met-masks").textContent = `${(app.lastSearchStats.nps / 1000).toFixed(1)} kN/s`;
+        document.getElementById("met-masks-lbl").textContent = `${app.lastSearchStats.maskChecks.toLocaleString()} mask checks`;
+      } else {
+        document.getElementById("met-nodes").textContent = `${moves.length} legal`;
+        document.getElementById("met-nodes-lbl").textContent = "Current legal moves";
+        document.getElementById("met-masks").textContent = `${genMaskChecks} masks`;
+        document.getElementById("met-masks-lbl").textContent = "Mask checks this ply";
+      }
+
+      const pinCount = popcount64(analysis.pinnedBB);
+      document.getElementById("met-pins").textContent = `${pinCount} pinned`;
+
+      // Tech Drawer
+      document.getElementById("dbg-compile").textContent = `${engine.lastCompileTimeUs} µs`;
+      document.getElementById("dbg-wallmask").textContent = toHex64(engine.wallMask);
+      document.getElementById("dbg-allocc").textContent = toHex64(engine.allOcc);
+      document.getElementById("dbg-pinned").textContent = toHex64(analysis.pinnedBB);
+      document.getElementById("dbg-fen").textContent = engine.toFen();
+
+      document.getElementById("btn-undo").disabled = app.history.length === 0 || app.aiThinking;
+
+      renderCapturesAndMaterial();
+      renderMoveList();
+    }
+
+    function startNewGame(keepWalls = false) {
+      clearTimeout(app.aiTimer);
+      app.aiThinking = false;
+      app.selectedSq = -1;
+      app.history = [];
+      app.repCounts = new Map();
+      app.lastSearchStats = null;
+      app.gameOver = null;
+      const wallMask = keepWalls ? engine.wallMask : 0n;
+      engine.compileTables(wallMask);
+      engine.loadFen(START_FEN, wallMask);
+      app.repCounts.set(engine.positionKey(), 1);
+      app.flipped = (app.mode !== "pvp" && app.humanSide === 1);
+      renderGame();
+      maybeRunAiTurn();
+    }
+
+    // Event bindings
+    document.querySelectorAll(".mode-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        app.mode = btn.dataset.mode;
+        document.querySelectorAll(".mode-opt").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        document.getElementById("row-human-side").hidden = app.mode === "pvp";
+        document.getElementById("row-difficulty").hidden = app.mode === "pvp";
+        document.getElementById("wall-tools").hidden = app.mode !== "walled";
+        if (app.mode !== "walled") app.wallPaintMode = false;
+        startNewGame(app.mode === "walled");
+      });
+    });
+
+    document.querySelectorAll(".side-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        app.humanSide = parseInt(btn.dataset.side, 10);
+        document.querySelectorAll(".side-opt").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+        startNewGame(app.mode === "walled");
+      });
+    });
+
+    document.querySelectorAll(".diff-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        app.difficulty = btn.dataset.diff;
+        document.querySelectorAll(".diff-opt").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      });
+    });
+
+    document.getElementById("btn-undo").addEventListener("click", () => {
+      if (app.aiThinking || app.history.length === 0) return;
+      const plies = (app.mode !== "pvp" && engine.side === app.humanSide && app.history.length >= 2) ? 2 : 1;
+      for (let i = 0; i < plies && app.history.length > 0; i++) {
+        const k = engine.positionKey();
+        app.repCounts.set(k, Math.max(0, (app.repCounts.get(k) || 1) - 1));
+        const entry = app.history.pop();
+        engine.unmakeMove(entry.move, entry.undo);
+      }
+      app.selectedSq = -1;
+      app.gameOver = null;
+      renderGame();
+    });
+
+    document.getElementById("btn-flip").addEventListener("click", () => {
+      app.flipped = !app.flipped;
+      renderGame();
+    });
+
+    document.getElementById("btn-new-game").addEventListener("click", () => {
+      startNewGame(app.mode === "walled");
+    });
+
+    document.getElementById("chk-show-pins").addEventListener("change", (e) => {
+      app.showPins = e.target.checked;
+      renderGame();
+    });
+
+    document.getElementById("btn-wall-paint").addEventListener("click", (e) => {
+      app.wallPaintMode = !app.wallPaintMode;
+      e.currentTarget.setAttribute("aria-pressed", String(app.wallPaintMode));
+    });
+
+    document.getElementById("btn-wall-pillars").addEventListener("click", () => {
+      // c4(26), f4(29), c5(34), f5(37)
+      let wm = (1n << 26n) | (1n << 29n) | (1n << 34n) | (1n << 37n);
+      wm &= (~(engine.occ[0] | engine.occ[1])) & U64;
+      engine.compileTables(wm);
+      renderGame();
+    });
+
+    document.getElementById("btn-wall-random").addEventListener("click", () => {
+      const empty = [];
+      for (let sq = 0; sq < 64; sq++) {
+        if (engine.pieceAt[sq] < 0) empty.push(sq);
+      }
+      for (let i = empty.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [empty[i], empty[j]] = [empty[j], empty[i]];
+      }
+      let wm = 0n;
+      for (let i = 0; i < Math.min(6, empty.length); i++) wm |= 1n << BigInt(empty[i]);
+      engine.compileTables(wm);
+      renderGame();
+    });
+
+    document.getElementById("btn-wall-clear").addEventListener("click", () => {
+      engine.compileTables(0n);
+      renderGame();
+    });
+
+    startNewGame(false);
+  </script>
+</body>
+</html>
