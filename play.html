@@ -22,6 +22,13 @@
       --danger: #d9534f;
       --step: #d9a05b;
       --step-soft: rgba(217, 160, 91, 0.20);
+      --q-brilliant: #38b2ac;
+      --q-great: #6fa8dc;
+      --q-best: #4cc38a;
+      --q-good: #9b9488;
+      --q-inaccuracy: #d9a05b;
+      --q-mistake: #d97b4a;
+      --q-blunder: #d9534f;
       --sq-light: #ddd2be;
       --sq-dark: #86735f;
       --sq-wall: #24211d;
@@ -159,11 +166,47 @@
     }
 
     .board-stage {
-      width: calc(var(--sq) * 8);
+      width: calc(var(--sq) * 8 + 16px);
       flex: none;
       display: flex;
       flex-direction: column;
       gap: 12px;
+    }
+
+    .board-stage > .player-strip,
+    .board-stage > .stage-controls,
+    .board-stage > .wall-toolbar {
+      margin-inline-start: 16px;
+    }
+
+    .board-row {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+
+    .eval-bar {
+      width: 8px;
+      height: calc(var(--sq) * 8);
+      flex: none;
+      border-radius: var(--radius-tag);
+      background: #24211d;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .eval-bar.is-flipped {
+      justify-content: flex-start;
+    }
+
+    .eval-fill {
+      width: 100%;
+      height: 50%;
+      background: #ebe4d6;
+      transition: height 240ms var(--ease);
     }
 
     /* Minimal Unboxed Player Strips */
@@ -314,6 +357,29 @@
     .coord-file {
       inset: auto 4px 4px auto;
     }
+
+    .sq-quality {
+      position: absolute;
+      inset: 4px 4px auto auto;
+      padding: 2px 4px;
+      border-radius: var(--radius-tag);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1;
+      color: #12110f;
+      pointer-events: none;
+      z-index: 4;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .q-brilliant { background: var(--q-brilliant); color: #081e1d; }
+    .q-great { background: var(--q-great); color: #091724; }
+    .q-best { background: var(--q-best); color: #0b2418; }
+    .q-good { background: var(--q-good); color: #12110f; }
+    .q-inaccuracy { background: var(--q-inaccuracy); color: #1f1608; }
+    .q-mistake { background: var(--q-mistake); color: #1f1008; }
+    .q-blunder { background: var(--q-blunder); color: #fff5f5; }
 
     .sq-btn.is-last-from::before,
     .sq-btn.is-last-to::before,
@@ -600,6 +666,42 @@
       background: var(--accent-soft);
     }
 
+    .mv-glyph {
+      font-weight: 500;
+      margin-inline-start: 4px;
+    }
+    .mv-glyph.t-brilliant { color: var(--q-brilliant); }
+    .mv-glyph.t-great { color: var(--q-great); }
+    .mv-glyph.t-best { color: var(--q-best); }
+    .mv-glyph.t-good { color: var(--text-faint); }
+    .mv-glyph.t-inaccuracy { color: var(--q-inaccuracy); }
+    .mv-glyph.t-mistake { color: var(--q-mistake); }
+    .mv-glyph.t-blunder { color: var(--q-blunder); }
+
+    .review-line {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-block-end: 12px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .review-line strong {
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .quality-tally {
+      margin-block-start: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+
     .empty-moves {
       padding: 24px 16px;
       font-size: 13px;
@@ -787,7 +889,7 @@
         gap: 24px;
       }
       .companion-rail {
-        width: calc(var(--sq) * 8);
+        width: calc(var(--sq) * 8 + 16px);
       }
       .moves-scroll {
         height: 200px;
@@ -795,7 +897,7 @@
     }
 
     @media (max-width: 720px) {
-      :root { --sq: min(11.2vw, 52px); }
+      :root { --sq: min(10.8vw, 52px); }
       .top-bar { padding: 8px 16px; }
       .stage-layout { padding: 16px 12px 24px; }
     }
@@ -838,7 +940,12 @@
         </div>
       </div>
 
-      <div id="play-board" class="chess-grid" role="grid" aria-label="Interactive 8 by 8 chess board"></div>
+      <div class="board-row">
+        <div id="eval-bar" class="eval-bar" aria-label="White vs Black position evaluation">
+          <div id="eval-fill" class="eval-fill"></div>
+        </div>
+        <div id="play-board" class="chess-grid" role="grid" aria-label="Interactive 8 by 8 chess board"></div>
+      </div>
 
       <div id="strip-bottom" class="player-strip is-turn">
         <div class="player-id">
@@ -892,6 +999,8 @@
           </span>
           <span id="lbl-last-move" class="keycap" hidden>e2 → e4</span>
         </div>
+
+        <div id="move-review-line" class="review-line" hidden></div>
 
         <div id="setup-opts" class="inline-opts">
           <div class="opt-line" id="row-human-side">
@@ -956,6 +1065,7 @@
             <tbody id="moves-body"></tbody>
           </table>
         </div>
+        <div id="quality-tally" class="quality-tally" hidden></div>
       </div>
 
       <div class="rail-section">
@@ -2085,6 +2195,140 @@
         };
       }
 
+      analyzeMoveQuality(playedMove, legalMoves) {
+        if (!legalMoves || legalMoves.length === 0) return null;
+        const startMs = performance.now();
+        const savedChecks = this.maskChecks;
+        const us = this.side;
+        const them = us ^ 1;
+        const mover = this.pieceAt[moveFrom(playedMove)];
+        const moverKind = mover % 6;
+        const moverVal = PIECE_VAL[moverKind];
+        const capPiece = this.pieceAt[moveTo(playedMove)];
+        const capVal = capPiece >= 0 ? PIECE_VAL[capPiece % 6] : (moveFlag(playedMove) === FLAG_EP ? 100 : 0);
+        const staticBefore = this.evaluate();
+
+        const refQsearch = (alpha, beta, qPly) => {
+          if (qPly >= 3) return this.evaluate();
+          const standPat = this.evaluate();
+          if (standPat >= beta) return beta;
+          if (alpha < standPat) alpha = standPat;
+          const all = this.generateLegalMoves(false);
+          if (all.length === 0) return this.isInCheck() ? -20000 - (10 - qPly) : 0;
+          const caps = all.filter((m) => this.pieceAt[moveTo(m)] >= 0 || moveFlag(m) === FLAG_EP || movePromo(m) !== 0);
+          this.orderMoves(caps);
+          for (let i = 0; i < caps.length; i++) {
+            const u = this.makeMove(caps[i]);
+            const sc = -refQsearch(-beta, -alpha, qPly + 1);
+            this.unmakeMove(caps[i], u);
+            if (sc >= beta) return beta;
+            if (sc > alpha) alpha = sc;
+          }
+          return alpha;
+        };
+
+        const refNegamax = (depth, ply, alpha, beta) => {
+          const moves = this.generateLegalMoves(false);
+          if (moves.length === 0) return this.isInCheck() ? (-20000 + ply) : 0;
+          if (depth <= 0) return refQsearch(alpha, beta, 0);
+          this.orderMoves(moves);
+          let best = -30000;
+          for (let i = 0; i < moves.length; i++) {
+            const u = this.makeMove(moves[i]);
+            const sc = -refNegamax(depth - 1, ply + 1, -beta, -alpha);
+            this.unmakeMove(moves[i], u);
+            if (sc > best) best = sc;
+            if (sc > alpha) alpha = sc;
+            if (alpha >= beta) break;
+          }
+          return best;
+        };
+
+        // 1. Evaluate playedMove with exact full window + sacrifice detection
+        const uP = this.makeMove(playedMove);
+        const playedEval = -refNegamax(1, 1, -30000, 30000);
+        const destSq = moveTo(playedMove);
+        const destBit = 1n << BigInt(destSq);
+        let isSacrifice = false;
+        if (moverKind >= 1 && moverKind <= 4 && capVal < moverVal) {
+          if (this.isAttackedByMask(destSq, them, this.allOcc)) {
+            const theirBase = them * 6;
+            let attByLower = false;
+            if ((PAWN_ATT[us][destSq] & this.bb[theirBase]) !== 0n) attByLower = true;
+            if (!attByLower && moverKind > 1 && (KNIGHT_ATT[destSq] & this.bb[theirBase + 1]) !== 0n) attByLower = true;
+            if (!attByLower && moverKind > 2) {
+              let bq = BISHOP_RAYS[destSq] & this.bb[theirBase + 2];
+              while (bq !== 0n) {
+                const q = ctz64(bq);
+                bq &= bq - 1n;
+                if ((this.betweenSquareMask[(destSq << 6) | q] & this.allOcc) === 0n) { attByLower = true; break; }
+              }
+            }
+            if (!attByLower && moverKind > 3) {
+              let rq = ROOK_RAYS[destSq] & this.bb[theirBase + 3];
+              while (rq !== 0n) {
+                const q = ctz64(rq);
+                rq &= rq - 1n;
+                if ((this.betweenSquareMask[(destSq << 6) | q] & this.allOcc) === 0n) { attByLower = true; break; }
+              }
+            }
+            const friendlyDef = this.isAttackedByMask(destSq, us, this.allOcc ^ destBit);
+            if (attByLower || !friendlyDef) isSacrifice = true;
+          }
+        }
+        this.unmakeMove(playedMove, uP);
+
+        let bestMove = playedMove;
+        let bestEval = playedEval;
+        let secondBestEval = -30000;
+
+        if (legalMoves.length > 1) {
+          const ordered = legalMoves.slice();
+          this.orderMoves(ordered);
+          let checked = 0;
+          for (let i = 0; i < ordered.length; i++) {
+            const m = ordered[i];
+            if (m === playedMove) continue;
+            if (checked >= 8 && (performance.now() - startMs) >= 180) break;
+            const u = this.makeMove(m);
+            const sc = -refNegamax(1, 1, -30000, -(secondBestEval - 1));
+            this.unmakeMove(m, u);
+            checked++;
+            if (sc > bestEval) {
+              secondBestEval = bestEval;
+              bestEval = sc;
+              bestMove = m;
+            } else if (sc > secondBestEval) {
+              secondBestEval = sc;
+            }
+          }
+        }
+
+        const cpLoss = Math.max(0, bestEval - playedEval);
+        const whiteEvalCp = us === 0 ? playedEval : -playedEval;
+        const bestSan = playedMove === bestMove ? null : this.moveToSan(bestMove, legalMoves);
+        this.maskChecks = savedChecks;
+
+        let grade = "good", glyph = "·", label = "Good";
+        if (legalMoves.length === 1) {
+          grade = "best"; glyph = "★"; label = "Forced";
+        } else if (isSacrifice && cpLoss <= 25 && playedEval >= -40 && staticBefore < 800 && (playedMove === bestMove || playedEval >= secondBestEval + 40)) {
+          grade = "brilliant"; glyph = "!!"; label = "Brilliant";
+        } else if (cpLoss > 220 || (bestEval > 15000 && playedEval < 15000) || (bestEval > -15000 && playedEval < -15000)) {
+          grade = "blunder"; glyph = "??"; label = "Blunder";
+        } else if (cpLoss > 105) {
+          grade = "mistake"; glyph = "?"; label = "Mistake";
+        } else if (cpLoss > 45) {
+          grade = "inaccuracy"; glyph = "?!"; label = "Inaccuracy";
+        } else if (cpLoss <= 15 && (bestEval - secondBestEval) >= 140 && staticBefore < 900) {
+          grade = "great"; glyph = "!"; label = "Great";
+        } else if (playedMove === bestMove || cpLoss <= 12) {
+          grade = "best"; glyph = "★"; label = "Best";
+        }
+
+        return { grade, glyph, label, cpLoss, whiteEvalCp, bestMove, bestSan, side: us };
+      }
+
       moveToSan(move, legalMoves) {
         const from = moveFrom(move), to = moveTo(move), flag = moveFlag(move), promo = movePromo(move);
         const mover = this.pieceAt[from];
@@ -2238,10 +2482,19 @@
       return null;
     }
 
+    function formatWhiteEval(cp) {
+      if (cp > 15000) return "+M";
+      if (cp < -15000) return "−M";
+      const pawns = cp / 100;
+      const sign = pawns > 0.05 ? "+" : (pawns < -0.05 ? "−" : "");
+      return sign + Math.abs(pawns).toFixed(1);
+    }
+
     function commitMove(move, legalMoves) {
       const san = engine.moveToSan(move, legalMoves);
+      const review = engine.analyzeMoveQuality(move, legalMoves);
       const undo = engine.makeMove(move);
-      app.history.push({ move, san, undo });
+      app.history.push({ move, san, undo, review });
       const key = engine.positionKey();
       app.repCounts.set(key, (app.repCounts.get(key) || 0) + 1);
       app.selectedSq = -1;
@@ -2422,17 +2675,35 @@
       const emptyEl = document.getElementById("moves-empty");
       const tableEl = document.getElementById("moves-table");
       const tbody = document.getElementById("moves-body");
+      const tallyEl = document.getElementById("quality-tally");
       document.getElementById("lbl-move-count").textContent = `${app.history.length} plies`;
 
       if (app.history.length === 0) {
         emptyEl.hidden = false;
         tableEl.hidden = true;
         tbody.innerHTML = "";
+        tallyEl.hidden = true;
+        tallyEl.innerHTML = "";
         return;
       }
 
       emptyEl.hidden = true;
       tableEl.hidden = false;
+      const cellHtml = (entry, idx) => {
+        if (!entry) return "";
+        const rv = entry.review;
+        const badge = (rv && rv.grade !== "good")
+          ? `<span class="mv-glyph t-${rv.grade}">${rv.glyph}</span>`
+          : "";
+        return `${entry.san}${badge}`;
+      };
+      const cellTip = (entry) => {
+        if (!entry || !entry.review) return "";
+        const rv = entry.review;
+        const bestPart = rv.bestSan ? ` · Best: ${rv.bestSan}` : "";
+        return `${rv.label} (${formatWhiteEval(rv.whiteEvalCp)})${bestPart}`;
+      };
+
       let rowsHtml = "";
       for (let i = 0; i < app.history.length; i += 2) {
         const moveNum = (i >> 1) + 1;
@@ -2440,11 +2711,24 @@
         const b = app.history[i + 1];
         const wCls = i === app.history.length - 1 ? "cur-ply" : "";
         const bCls = i + 1 === app.history.length - 1 ? "cur-ply" : "";
-        rowsHtml += `<tr><td class="num-col">${moveNum}.</td><td class="${wCls}">${w.san}</td><td class="${bCls}">${b ? b.san : ""}</td></tr>`;
+        rowsHtml += `<tr><td class="num-col">${moveNum}.</td><td class="${wCls}" title="${cellTip(w)}">${cellHtml(w, i)}</td><td class="${bCls}" title="${cellTip(b)}">${cellHtml(b, i + 1)}</td></tr>`;
       }
       tbody.innerHTML = rowsHtml;
       const scroller = document.getElementById("moves-scroll");
       scroller.scrollTop = scroller.scrollHeight;
+
+      const counts = [
+        { brilliant: 0, great: 0, best: 0, inaccuracy: 0, mistake: 0, blunder: 0 },
+        { brilliant: 0, great: 0, best: 0, inaccuracy: 0, mistake: 0, blunder: 0 }
+      ];
+      for (let i = 0; i < app.history.length; i++) {
+        const rv = app.history[i].review;
+        if (rv && rv.grade in counts[i & 1]) counts[i & 1][rv.grade]++;
+      }
+      const fmtTally = (lbl, c) =>
+        `${lbl}: ${c.brilliant} !! · ${c.great} ! · ${c.best} ★ · ${c.inaccuracy} ?! · ${c.mistake} ? · ${c.blunder} ??`;
+      tallyEl.hidden = false;
+      tallyEl.innerHTML = `<div>${fmtTally("W", counts[0])}</div><div>${fmtTally("B", counts[1])}</div>`;
     }
 
     function renderGame() {
@@ -2506,7 +2790,16 @@
           }
 
           if (sq === lastFrom) btn.classList.add("is-last-from");
-          if (sq === lastTo) btn.classList.add("is-last-to");
+          if (sq === lastTo) {
+            btn.classList.add("is-last-to");
+            const rv = lastEntry && lastEntry.review;
+            if (rv && rv.grade !== "good") {
+              const qTag = document.createElement("span");
+              qTag.className = `sq-quality q-${rv.grade}`;
+              qTag.textContent = rv.glyph;
+              btn.appendChild(qTag);
+            }
+          }
           if (sq === app.selectedSq) btn.classList.add("is-selected");
           if (app.showPins && (pinRayUnion & bit) !== 0n) btn.classList.add("is-pin-ray");
           if (app.showPins && (analysis.pinnedBB & bit) !== 0n) btn.classList.add("is-pinned");
@@ -2524,11 +2817,32 @@
       }
 
       const lastBadge = document.getElementById("lbl-last-move");
+      const revLine = document.getElementById("move-review-line");
+      const evalBar = document.getElementById("eval-bar");
+      const evalFill = document.getElementById("eval-fill");
+      evalBar.classList.toggle("is-flipped", app.flipped);
+
       if (lastEntry) {
         lastBadge.hidden = false;
         lastBadge.textContent = `${sqName(lastFrom)} → ${sqName(lastTo)}`;
+        const rv = lastEntry.review;
+        if (rv) {
+          revLine.hidden = false;
+          const evTxt = formatWhiteEval(rv.whiteEvalCp);
+          const bestHint = (rv.bestSan && (rv.grade === "inaccuracy" || rv.grade === "mistake" || rv.grade === "blunder"))
+            ? ` · best ${rv.bestSan}`
+            : "";
+          revLine.innerHTML = `<strong>${lastEntry.san}</strong> · ${rv.label} (${evTxt}${bestHint})`;
+          const clampedCp = Math.max(-1500, Math.min(1500, rv.whiteEvalCp));
+          const whitePct = 50 + 50 * (2 / (1 + Math.exp(-0.004 * clampedCp)) - 1);
+          evalFill.style.height = `${Math.max(4, Math.min(96, whitePct)).toFixed(1)}%`;
+        } else {
+          revLine.hidden = true;
+        }
       } else {
         lastBadge.hidden = true;
+        revLine.hidden = true;
+        evalFill.style.height = "50%";
       }
 
       if (app.gameOver) {
