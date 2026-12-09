@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NotStockFish — Playable Bitboard Chess Engine</title>
+  <title>NotStockFish — Chess Study Board</title>
   <style>
     :root {
       --bg: #12110f;
@@ -20,14 +20,12 @@
       --accent-fg: #0b2418;
       --accent-soft: rgba(76, 195, 138, 0.14);
       --danger: #d9534f;
-      --danger-soft: rgba(217, 83, 79, 0.18);
       --step: #d9a05b;
-      --step-soft: rgba(217, 160, 91, 0.22);
-      --sq-light: #d6cbb8;
-      --sq-dark: #7a6b5b;
+      --step-soft: rgba(217, 160, 91, 0.20);
+      --sq-light: #ddd2be;
+      --sq-dark: #86735f;
       --sq-wall: #24211d;
-      --sq-ink-dark: #241f1a;
-      --sq-ink-light: #f3ede2;
+      --sq: 68px;
       --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
       --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -50,7 +48,7 @@
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 400;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
@@ -73,148 +71,107 @@
       border: 0;
     }
 
-    /* Header */
-    .app-header {
-      background: var(--bg);
+    /* Slim Single-Row Header */
+    .top-bar {
+      min-block-size: 56px;
+      padding: 8px 24px;
       border-block-end: 1px solid var(--border);
-      padding: 20px 24px;
-    }
-
-    .header-top {
-      max-width: 1240px;
-      margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px 24px;
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 500;
-      letter-spacing: -0.015em;
-      color: var(--text);
-      line-height: 1.25;
-    }
-
-    .brand p {
-      margin: 4px 0 0;
-      font-size: 14px;
-      color: var(--text-muted);
-    }
-
-    .header-links {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-
-    .header-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 12px;
-      border-radius: var(--radius-inner);
-      background: var(--surface-1);
-      border: 1px solid var(--border-strong);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 500;
-      text-decoration: none;
-      transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
-    }
-
-    .header-link:hover {
-      background: var(--surface-2);
-      border-color: rgba(239, 233, 222, 0.28);
-    }
-
-    /* Main Grid */
-    .main-wrap {
-      max-width: 1240px;
+      max-width: 1040px;
       margin: 0 auto;
-      padding: 24px 24px 32px;
-      display: grid;
-      grid-template-columns: minmax(320px, 500px) minmax(0, 1fr);
-      gap: 24px;
-      align-items: start;
     }
 
-    .panel-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    .card {
-      background: var(--surface-1);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-card);
-      padding: 20px;
-    }
-
-    .card-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-block-end: 16px;
-    }
-
-    .card-title {
+    .brand-title {
       margin: 0;
       font-size: 16px;
       font-weight: 500;
+      letter-spacing: 0;
       color: var(--text);
-      line-height: 1.35;
     }
 
-    .sub-caption {
-      margin: 4px 0 0;
-      font-size: 13px;
+    .mode-bar {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+    }
+
+    .seg-btn {
+      appearance: none;
+      background: transparent;
+      border: 0;
+      border-radius: var(--radius-tag);
       color: var(--text-muted);
-    }
-
-    .keycap {
-      display: inline-block;
-      font-family: var(--font-mono);
+      font-family: var(--font-sans);
       font-size: 13px;
       font-weight: 500;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.3;
-      padding: 4px 8px;
-      border-radius: var(--radius-tag);
-      background: var(--surface-2);
-      border: 1px solid var(--border-strong);
+      padding: 4px 12px;
+      min-block-size: 28px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+    }
+
+    .seg-btn:hover {
       color: var(--text);
     }
 
-    /* Player Strips */
+    .seg-btn[aria-pressed="true"] {
+      background: var(--surface-3);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border-strong);
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 500;
+      text-decoration: none;
+      padding: 4px 8px;
+      border-radius: var(--radius-tag);
+      transition: color 160ms var(--ease);
+    }
+
+    .nav-link:hover {
+      color: var(--text);
+    }
+
+    /* Centered Chess-Study Stage */
+    .stage-layout {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 24px 24px 32px;
+      display: flex;
+      justify-content: center;
+      align-items: start;
+      gap: 32px;
+    }
+
+    .board-stage {
+      width: calc(var(--sq) * 8);
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Minimal Unboxed Player Strips */
     .player-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      min-block-size: 36px;
-      padding: 8px 12px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-inner);
-    }
-
-    .player-strip.top-strip {
-      margin-block-end: 12px;
-    }
-
-    .player-strip.bottom-strip {
-      margin-block-start: 12px;
-    }
-
-    .player-strip.is-turn {
-      border-color: rgba(76, 195, 138, 0.36);
+      min-block-size: 28px;
+      padding: 0 4px;
     }
 
     .player-id {
@@ -223,6 +180,11 @@
       gap: 8px;
       font-size: 14px;
       font-weight: 500;
+      color: var(--text-muted);
+      transition: color 160ms var(--ease);
+    }
+
+    .player-strip.is-turn .player-id {
       color: var(--text);
     }
 
@@ -230,7 +192,8 @@
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--text-faint);
+      background: var(--surface-3);
+      transition: background-color 160ms var(--ease);
     }
 
     .player-strip.is-turn .turn-dot {
@@ -241,7 +204,7 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      min-height: 20px;
+      min-block-size: 20px;
     }
 
     .captured-icons {
@@ -263,44 +226,18 @@
       color: var(--accent);
     }
 
-    /* Chessboard */
-    .board-frame {
-      display: grid;
-      grid-template-columns: 20px 1fr;
-      grid-template-rows: 1fr 20px;
-      gap: 4px;
-      align-items: center;
-    }
-
-    .rank-labels {
-      display: grid;
-      grid-template-rows: repeat(8, 1fr);
-      height: 100%;
-      font-family: var(--font-mono);
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-      color: var(--text-faint);
-      text-align: center;
-      align-items: center;
-    }
-
-    .file-labels {
-      grid-column: 2;
-      display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      font-family: var(--font-mono);
-      font-size: 12px;
-      color: var(--text-faint);
-      text-align: center;
-    }
-
+    /* Locked Fixed-Size 8x8 Walnut Board */
     .chess-grid {
       display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
-      aspect-ratio: 1 / 1;
-      border: 1px solid var(--border-strong);
+      grid-template-columns: repeat(8, var(--sq));
+      grid-template-rows: repeat(8, var(--sq));
+      width: calc(var(--sq) * 8);
+      height: calc(var(--sq) * 8);
+      flex: none;
       border-radius: var(--radius-inner);
       overflow: hidden;
+      border: 1px solid rgba(239, 233, 222, 0.14);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
     }
 
     .sq-btn {
@@ -309,6 +246,11 @@
       border: 0;
       margin: 0;
       padding: 0;
+      width: var(--sq);
+      height: var(--sq);
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
       display: grid;
       place-items: center;
       cursor: pointer;
@@ -318,29 +260,57 @@
 
     .sq-btn.light {
       background: var(--sq-light);
-      color: var(--sq-ink-dark);
+      color: var(--sq-dark);
     }
 
     .sq-btn.dark {
       background: var(--sq-dark);
-      color: var(--sq-ink-light);
+      color: var(--sq-light);
     }
 
     .sq-btn.is-wall {
       background: var(--sq-wall);
-      color: var(--text-muted);
+      color: var(--text-faint);
     }
 
     .sq-btn:hover {
-      filter: brightness(1.05);
+      filter: brightness(1.04);
     }
 
     .sq-btn svg {
-      width: 76%;
-      height: 76%;
+      width: 82%;
+      height: 82%;
       pointer-events: none;
       position: relative;
       z-index: 2;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.28));
+    }
+
+    .sq-btn.is-wall svg {
+      width: 58%;
+      height: 58%;
+      filter: none;
+    }
+
+    .coord-rank,
+    .coord-file {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      opacity: 0.78;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .coord-rank {
+      inset: 4px auto auto 4px;
+    }
+
+    .coord-file {
+      inset: auto 4px 4px auto;
     }
 
     .sq-btn.is-last-from::before,
@@ -356,7 +326,7 @@
 
     .sq-btn.is-last-from::before,
     .sq-btn.is-last-to::before {
-      background: rgba(217, 160, 91, 0.24);
+      background: rgba(217, 160, 91, 0.22);
     }
 
     .sq-btn.is-pin-ray::before {
@@ -364,7 +334,7 @@
     }
 
     .sq-btn.is-selected::before {
-      background: rgba(76, 195, 138, 0.34);
+      background: rgba(76, 195, 138, 0.32);
       box-shadow: inset 0 0 0 2px var(--accent);
     }
 
@@ -378,11 +348,10 @@
 
     .sq-btn.is-legal-empty::after {
       content: "";
-      width: 26%;
-      height: 26%;
+      width: 24%;
+      height: 24%;
       border-radius: 50%;
       background: rgba(18, 17, 15, 0.34);
-      box-shadow: 0 0 0 2px rgba(76, 195, 138, 0.72);
       position: absolute;
       z-index: 3;
       pointer-events: none;
@@ -390,20 +359,25 @@
 
     .sq-btn.is-legal-capture::after {
       content: "";
-      width: 82%;
-      height: 82%;
+      width: 84%;
+      height: 84%;
       border-radius: 50%;
-      border: 3px solid rgba(76, 195, 138, 0.88);
+      border: 3px solid rgba(18, 17, 15, 0.36);
       position: absolute;
       z-index: 3;
       pointer-events: none;
     }
 
-    /* Controls & Buttons */
-    .board-actions {
-      margin-block-start: 16px;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* Stage Action Controls */
+    .stage-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ctrl-group {
+      display: inline-flex;
       gap: 8px;
     }
 
@@ -424,8 +398,24 @@
     }
 
     .btn:disabled {
-      opacity: 0.45;
+      opacity: 0.42;
       cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      background: var(--surface-1);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-2);
+      border-color: var(--border-strong);
+    }
+
+    .btn-ghost[aria-pressed="true"] {
+      background: var(--step-soft);
+      border-color: var(--step);
     }
 
     .btn-primary {
@@ -436,23 +426,6 @@
 
     .btn-primary:hover:not(:disabled) {
       background: var(--accent-hover);
-    }
-
-    .btn-ghost {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-
-    .btn-ghost:hover:not(:disabled) {
-      background: var(--surface-3);
-      border-color: var(--border-strong);
-    }
-
-    .btn-ghost[aria-pressed="true"] {
-      background: var(--step-soft);
-      border-color: var(--step);
-      color: var(--text);
     }
 
     .icon-svg {
@@ -467,141 +440,198 @@
       pointer-events: none;
     }
 
-    .seg-bar {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-      gap: 4px;
-      padding: 4px;
-      background: var(--surface-2);
+    .wall-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface-1);
       border: 1px solid var(--border);
       border-radius: var(--radius-inner);
     }
 
-    .seg-btn {
-      appearance: none;
-      background: transparent;
-      border: 0;
-      border-radius: var(--radius-tag);
-      color: var(--text-muted);
-      font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 500;
-      padding: 8px;
+    .wall-toolbar .btn {
       min-block-size: 32px;
-      cursor: pointer;
-      text-align: center;
-      transition: background-color 160ms var(--ease), color 160ms var(--ease);
+      padding: 4px 12px;
+      font-size: 12px;
     }
 
-    .seg-btn:hover {
-      color: var(--text);
-    }
-
-    .seg-btn[aria-pressed="true"] {
-      background: var(--surface-3);
-      color: var(--text);
-      box-shadow: inset 0 0 0 1px var(--border-strong);
-    }
-
-    .settings-rows {
+    /* Right Unified Companion Rail */
+    .companion-rail {
+      width: 300px;
+      flex: none;
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      gap: 12px;
     }
 
-    .setting-row {
-      display: grid;
-      grid-template-columns: 96px 1fr;
-      gap: 12px;
-      align-items: center;
-    }
-
-    .setting-label {
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    .wall-tools {
-      margin-block-start: 16px;
-      padding-block-start: 16px;
+    .rail-section {
+      padding: 16px;
       border-block-start: 1px solid var(--border);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
     }
 
-    .wall-btn-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+    .rail-section:first-child {
+      border-block-start: 0;
     }
 
-    /* Telemetry & Metrics */
-    .status-tag {
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-block-end: 12px;
+    }
+
+    .status-pill {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 500;
-      padding: 4px 12px;
-      border-radius: var(--radius-tag);
-      background: var(--surface-2);
-      border: 1px solid var(--border);
       color: var(--text);
     }
 
-    .status-tag .dot {
+    .status-pill .dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
       background: var(--text-muted);
     }
 
-    .status-tag.is-active .dot { background: var(--accent); }
-    .status-tag.is-check .dot { background: var(--danger); }
-    .status-tag.is-warn .dot { background: var(--step); }
+    .status-pill.is-active .dot { background: var(--accent); }
+    .status-pill.is-check .dot { background: var(--danger); }
+    .status-pill.is-warn .dot { background: var(--step); }
 
-    .metrics-strip {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-inner);
-      margin-block-end: 12px;
-    }
-
-    .metric-cell {
-      padding: 12px;
-      border-inline-start: 1px solid var(--border);
-    }
-
-    .metric-cell:first-child {
-      border-inline-start: 0;
-    }
-
-    .metric-val {
+    .keycap {
+      display: inline-block;
       font-family: var(--font-mono);
-      font-size: 16px;
+      font-size: 12px;
       font-weight: 500;
       font-variant-numeric: tabular-nums;
+      padding: 4px 8px;
+      border-radius: var(--radius-tag);
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
       color: var(--text);
     }
 
-    .metric-cell.is-accent .metric-val {
-      color: var(--accent);
+    .inline-opts {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
-    .metric-label {
-      margin-block-start: 4px;
+    .opt-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .opt-lbl {
       font-size: 12px;
       color: var(--text-muted);
+    }
+
+    .mini-seg {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-tag);
+    }
+
+    .mini-seg .seg-btn {
+      font-size: 12px;
+      min-block-size: 24px;
+      padding: 0 8px;
+    }
+
+    /* Scoresheet */
+    .scoresheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-block-end: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .moves-scroll {
+      height: 296px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-inner);
+      background: var(--bg);
+    }
+
+    .moves-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .moves-table td {
+      padding: 8px 12px;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .moves-table tr:last-child td {
+      border-block-end: 0;
+    }
+
+    .moves-table td.num-col {
+      width: 44px;
+      color: var(--text-faint);
+    }
+
+    .moves-table td.cur-ply {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .empty-moves {
+      padding: 24px 16px;
+      font-size: 13px;
+      color: var(--text-faint);
+      text-align: center;
+    }
+
+    /* Quiet Engine C Telemetry Footer */
+    .telem-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-block-end: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .telem-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text-muted);
+    }
+
+    .telem-line strong {
+      font-weight: 500;
+      color: var(--text);
     }
 
     .idx-toggle {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      font-size: 13px;
+      font-size: 12px;
       color: var(--text-muted);
       cursor: pointer;
     }
@@ -611,9 +641,8 @@
       margin: 0;
     }
 
-    /* Collapsible Tech Drawer */
     .tech-drawer {
-      margin-block-start: 16px;
+      margin-block-start: 12px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       border-radius: var(--radius-inner);
@@ -625,9 +654,9 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 12px 16px;
-      font-size: 13px;
+      gap: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
       font-weight: 500;
       color: var(--text-muted);
       cursor: pointer;
@@ -655,71 +684,27 @@
     }
 
     .drawer-body {
-      padding: 16px;
+      padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 8px;
       font-family: var(--font-mono);
-      font-size: 12px;
+      font-size: 11px;
       font-variant-numeric: tabular-nums;
     }
 
     .eq-row {
       display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 4px 12px;
-      padding: 8px 12px;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px;
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: var(--radius-tag);
     }
 
-    .eq-name { color: var(--text-muted); }
+    .eq-name { color: var(--text-faint); }
     .eq-val { color: var(--text); word-break: break-all; }
-
-    /* Move List */
-    .moves-scroll {
-      max-height: 240px;
-      overflow-y: auto;
-      border: 1px solid var(--border);
-      border-radius: var(--radius-inner);
-      background: var(--bg);
-    }
-
-    .moves-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-family: var(--font-mono);
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .moves-table td {
-      padding: 8px 12px;
-      border-block-end: 1px solid var(--border);
-    }
-
-    .moves-table tr:last-child td {
-      border-block-end: 0;
-    }
-
-    .moves-table td.num-col {
-      width: 48px;
-      color: var(--text-faint);
-    }
-
-    .moves-table td.cur-ply {
-      color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    .empty-moves {
-      padding: 16px;
-      font-size: 13px;
-      color: var(--text-muted);
-      text-align: center;
-    }
 
     /* Native Promotion Dialog (Modern Web Guidance compliant) */
     dialog:modal {
@@ -788,12 +773,28 @@
       pointer-events: none;
     }
 
-    @media (max-width: 960px) {
-      .main-wrap { grid-template-columns: 1fr; }
-      .setting-row { grid-template-columns: 1fr; gap: 8px; }
-      .metrics-strip { grid-template-columns: 1fr; }
-      .metric-cell { border-inline-start: 0; border-block-start: 1px solid var(--border); }
-      .metric-cell:first-child { border-block-start: 0; }
+    @media (max-width: 1040px) {
+      :root { --sq: 60px; }
+    }
+
+    @media (max-width: 920px) {
+      .stage-layout {
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
+      }
+      .companion-rail {
+        width: calc(var(--sq) * 8);
+      }
+      .moves-scroll {
+        height: 200px;
+      }
+    }
+
+    @media (max-width: 720px) {
+      :root { --sq: min(11.2vw, 52px); }
+      .top-bar { padding: 8px 16px; }
+      .stage-layout { padding: 16px 12px 24px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -805,24 +806,24 @@
   </style>
 </head>
 <body>
-  <header class="app-header">
-    <div class="header-top">
-      <div class="brand">
-        <h1>NotStockFish</h1>
-        <p>Playable chess engine powered by 32 KB bitboard masks, POPCNT pins, and baked walls</p>
-      </div>
-      <div class="header-links">
-        <a class="header-link" href="demo.html">Algorithm visualizer</a>
-      </div>
+  <header class="top-bar">
+    <h1 class="brand-title">NotStockFish</h1>
+
+    <div class="mode-bar" role="group" aria-label="Game mode">
+      <button type="button" class="seg-btn mode-opt" data-mode="ai" aria-pressed="true">vs. Engine C</button>
+      <button type="button" class="seg-btn mode-opt" data-mode="pvp" aria-pressed="false">2 Players</button>
+      <button type="button" class="seg-btn mode-opt" data-mode="walled" aria-pressed="false">Walled chess</button>
     </div>
+
+    <a class="nav-link" href="demo.html">Visualizer ↗</a>
   </header>
 
-  <main class="main-wrap">
+  <main class="stage-layout">
     <div id="live-announcer" class="sr-only" aria-live="polite"></div>
 
-    <!-- LEFT COLUMN: Board -->
-    <section class="card" aria-label="Chessboard">
-      <div id="strip-top" class="player-strip top-strip">
+    <!-- HERO: Board Stage -->
+    <section class="board-stage" aria-label="Chessboard">
+      <div id="strip-top" class="player-strip">
         <div class="player-id">
           <span class="turn-dot" aria-hidden="true"></span>
           <span id="top-name">Engine C (Black)</span>
@@ -833,13 +834,9 @@
         </div>
       </div>
 
-      <div class="board-frame">
-        <div id="rank-labels" class="rank-labels" aria-hidden="true"></div>
-        <div id="play-board" class="chess-grid" role="grid" aria-label="Interactive 8 by 8 chess board"></div>
-        <div id="file-labels" class="file-labels" aria-hidden="true"></div>
-      </div>
+      <div id="play-board" class="chess-grid" role="grid" aria-label="Interactive 8 by 8 chess board"></div>
 
-      <div id="strip-bottom" class="player-strip bottom-strip is-turn">
+      <div id="strip-bottom" class="player-strip is-turn">
         <div class="player-id">
           <span class="turn-dot" aria-hidden="true"></span>
           <span id="bottom-name">You (White)</span>
@@ -850,111 +847,105 @@
         </div>
       </div>
 
-      <div class="board-actions">
-        <button type="button" class="btn btn-ghost" id="btn-undo">
-          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
-          <span>Undo</span>
-        </button>
-        <button type="button" class="btn btn-ghost" id="btn-flip">
-          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
-          <span>Flip board</span>
-        </button>
+      <div class="stage-controls">
+        <div class="ctrl-group">
+          <button type="button" class="btn btn-ghost" id="btn-undo">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+            <span>Undo</span>
+          </button>
+          <button type="button" class="btn btn-ghost" id="btn-flip">
+            <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+            <span>Flip</span>
+          </button>
+        </div>
+
         <button type="button" class="btn btn-primary" id="btn-new-game">
           <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
           <span>New game</span>
         </button>
       </div>
+
+      <div id="wall-tools" class="wall-toolbar" hidden>
+        <button type="button" class="btn btn-ghost" id="btn-wall-paint" aria-pressed="false">Toggle walls</button>
+        <button type="button" class="btn btn-ghost" id="btn-wall-pillars">Pillars</button>
+        <button type="button" class="btn btn-ghost" id="btn-wall-random">Random</button>
+        <button type="button" class="btn btn-ghost" id="btn-wall-clear">Clear</button>
+      </div>
     </section>
 
-    <!-- RIGHT COLUMN: Controls, Telemetry & Moves -->
-    <div class="panel-stack">
-      <section class="card" aria-label="Match settings">
-        <div class="card-header">
-          <div>
-            <h2 class="card-title">Match settings</h2>
-            <p class="sub-caption">Every move uses Engine C's precomputed BetweenSquareMask and POPCNT pin filter</p>
-          </div>
+    <!-- COMPANION: Unified Scoresheet & Telemetry Rail -->
+    <aside class="companion-rail" aria-label="Game status and moves">
+      <div class="rail-section">
+        <div class="status-row">
+          <span id="game-status-tag" class="status-pill is-active">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="game-status-text">White to move</span>
+          </span>
+          <span id="lbl-last-move" class="keycap" hidden>e2 → e4</span>
         </div>
 
-        <div class="settings-rows">
-          <div class="setting-row">
-            <span class="setting-label">Mode</span>
-            <div class="seg-bar" role="group" aria-label="Game mode">
-              <button type="button" class="seg-btn mode-opt" data-mode="ai" aria-pressed="true">vs. Engine C</button>
-              <button type="button" class="seg-btn mode-opt" data-mode="pvp" aria-pressed="false">2 Players</button>
-              <button type="button" class="seg-btn mode-opt" data-mode="walled" aria-pressed="false">Walled chess</button>
-            </div>
-          </div>
-
-          <div class="setting-row" id="row-human-side">
-            <span class="setting-label">Play as</span>
-            <div class="seg-bar" role="group" aria-label="Choose your color">
+        <div id="setup-opts" class="inline-opts">
+          <div class="opt-line" id="row-human-side">
+            <span class="opt-lbl">Play as</span>
+            <div class="mini-seg" role="group" aria-label="Choose your color">
               <button type="button" class="seg-btn side-opt" data-side="0" aria-pressed="true">White</button>
               <button type="button" class="seg-btn side-opt" data-side="1" aria-pressed="false">Black</button>
             </div>
           </div>
 
-          <div class="setting-row" id="row-difficulty">
-            <span class="setting-label">Strength</span>
-            <div class="seg-bar" role="group" aria-label="AI search strength">
-              <button type="button" class="seg-btn diff-opt" data-diff="casual" aria-pressed="false">Casual (D2)</button>
-              <button type="button" class="seg-btn diff-opt" data-diff="club" aria-pressed="true">Club (D3)</button>
-              <button type="button" class="seg-btn diff-opt" data-diff="strong" aria-pressed="false">Strong (D4)</button>
+          <div class="opt-line" id="row-difficulty">
+            <span class="opt-lbl">Strength</span>
+            <div class="mini-seg" role="group" aria-label="AI search strength">
+              <button type="button" class="seg-btn diff-opt" data-diff="casual" aria-pressed="false">D2</button>
+              <button type="button" class="seg-btn diff-opt" data-diff="club" aria-pressed="true">D3</button>
+              <button type="button" class="seg-btn diff-opt" data-diff="strong" aria-pressed="false">D4</button>
             </div>
           </div>
         </div>
+      </div>
 
-        <div id="wall-tools" class="wall-tools" hidden>
-          <div class="setting-label">Static wall obstacles (re-bakes 32 KB table with ~0ULL)</div>
-          <div class="wall-btn-row">
-            <button type="button" class="btn btn-ghost" id="btn-wall-paint" aria-pressed="false">Toggle walls on board</button>
-            <button type="button" class="btn btn-ghost" id="btn-wall-pillars">Center pillars</button>
-            <button type="button" class="btn btn-ghost" id="btn-wall-random">Random 10%</button>
-            <button type="button" class="btn btn-ghost" id="btn-wall-clear">Clear walls</button>
-          </div>
+      <div class="rail-section">
+        <div class="scoresheet-head">
+          <span>Moves</span>
+          <span id="lbl-move-count">0 plies</span>
         </div>
-      </section>
-
-      <section class="card" aria-label="Live Engine C telemetry">
-        <div class="card-header">
-          <div style="display:flex;align-items:center;gap:12px">
-            <h2 class="card-title">Live Engine C telemetry</h2>
-            <span id="lbl-last-move" class="keycap" hidden>e2 → e4</span>
-          </div>
-          <span id="game-status-tag" class="status-tag is-active">
-            <span class="dot" aria-hidden="true"></span>
-            <span id="game-status-text">White to move</span>
-          </span>
+        <div id="moves-scroll" class="moves-scroll">
+          <div id="moves-empty" class="empty-moves">No moves played yet</div>
+          <table id="moves-table" class="moves-table" hidden>
+            <tbody id="moves-body"></tbody>
+          </table>
         </div>
+      </div>
 
-        <div class="metrics-strip">
-          <div class="metric-cell">
-            <div id="met-nodes" class="metric-val">20 legal</div>
-            <div id="met-nodes-lbl" class="metric-label">Current legal moves</div>
+      <div class="rail-section">
+        <div class="telem-lines">
+          <div class="telem-line">
+            <span id="met-nodes-lbl">Legal moves</span>
+            <strong id="met-nodes">20</strong>
           </div>
-          <div class="metric-cell is-accent">
-            <div id="met-masks" class="metric-val">0 masks</div>
-            <div id="met-masks-lbl" class="metric-label">Mask AND checks</div>
+          <div class="telem-line">
+            <span id="met-masks-lbl">Mask checks</span>
+            <strong id="met-masks">0</strong>
           </div>
-          <div class="metric-cell">
-            <div id="met-pins" class="metric-val">0 pinned</div>
-            <div class="metric-label">Active POPCNT pins</div>
+          <div class="telem-line">
+            <span>Active POPCNT pins</span>
+            <strong id="met-pins">0</strong>
           </div>
         </div>
 
         <label class="idx-toggle">
           <input type="checkbox" id="chk-show-pins" checked>
-          <span>Show active pin rays on board</span>
+          <span>Show pin rays</span>
         </label>
 
         <details class="tech-drawer">
           <summary>
-            <span>Under the hood: live masks, table compile time &amp; FEN</span>
+            <span>Live masks &amp; FEN</span>
             <svg class="icon-svg chev" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
           </summary>
           <div class="drawer-body">
             <div class="eq-row">
-              <span class="eq-name">Algorithm 1 table build (32 KB)</span>
+              <span class="eq-name">Table build (32 KB)</span>
               <span id="dbg-compile" class="eq-val">0 µs</span>
             </div>
             <div class="eq-row">
@@ -966,30 +957,17 @@
               <span id="dbg-allocc" class="eq-val">0xFFFF00000000FFFF</span>
             </div>
             <div class="eq-row">
-              <span class="eq-name">Pinned pieces bitboard</span>
+              <span class="eq-name">Pinned bitboard</span>
               <span id="dbg-pinned" class="eq-val">0x0000000000000000</span>
             </div>
             <div class="eq-row">
               <span class="eq-name">FEN</span>
-              <span id="dbg-fen" class="eq-val">rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1</span>
+              <span id="dbg-fen" class="eq-val"></span>
             </div>
           </div>
         </details>
-      </section>
-
-      <section class="card" aria-label="Move history">
-        <div class="card-header">
-          <h2 class="card-title">Move list</h2>
-          <span id="lbl-move-count" class="sub-caption" style="margin:0">0 plies</span>
-        </div>
-        <div id="moves-scroll" class="moves-scroll">
-          <div id="moves-empty" class="empty-moves">No moves played yet</div>
-          <table id="moves-table" class="moves-table" hidden>
-            <tbody id="moves-body"></tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+      </div>
+    </aside>
   </main>
 
   <!-- Native accessible promotion modal (Modern Web Guidance compliant) -->
@@ -1046,7 +1024,6 @@
       return 32 + (31 - Math.clz32(hi & -hi));
     }
 
-    // Move encoding fits safely in 24-bit positive SMI
     const encodeMove = (from, to, promo, flag) => from | (to << 6) | (promo << 12) | (flag << 15);
     const moveFrom = (m) => m & 63;
     const moveTo = (m) => (m >>> 6) & 63;
@@ -1113,12 +1090,8 @@
       }
     })();
 
-    // =========================================================================
-    // Piece Values & Piece-Square Tables (White sq 0=a1..63=h8)
-    // =========================================================================
     const PIECE_VAL = [100, 320, 330, 500, 900, 20000];
     const RANK_MIRROR_PST = (tableRank8Down) => {
-      // Converts human rank-8-down PST array into engine sq = (y*8 + x) with y=0 rank 1
       const out = new Int16Array(64);
       for (let y = 0; y < 8; y++) {
         const srcRow = (7 - y) * 8;
@@ -1379,7 +1352,6 @@
         return true;
       }
 
-      // Algorithm 2: 5-Stage Strictly Legal Masked Move Generation (matches BitboardEngines.java)
       generateLegalMoves(recordAnalysis = false) {
         const moves = [];
         const us = this.side;
@@ -1431,7 +1403,6 @@
           evasionMask &= pCheck;
         }
 
-        // King escapes (with King removed so sliders X-ray cleanly)
         const occNoKing = this.allOcc ^ (1n << BigInt(k));
         let kTargets = KING_ATT[k] & notFriendlyOrWall;
         while (kTargets !== 0n) {
@@ -1445,7 +1416,6 @@
         const analysis = recordAnalysis ? { checkCount, pinnedBB, pinLines } : null;
         if (checkCount >= 2) return recordAnalysis ? { moves, analysis } : moves;
 
-        // Castling
         if (checkCount === 0) {
           if (us === 0 && k === 4) {
             if ((this.castling & 1) !== 0 && (this.allOcc & ((1n << 5n) | (1n << 6n))) === 0n && this.pieceAt[7] === 3) {
@@ -1472,7 +1442,6 @@
           }
         }
 
-        // Pawns
         let pawns = this.bb[ourBase];
         const pushDir = us === 0 ? 8 : -8;
         const startRank = us === 0 ? 1 : 6;
@@ -1524,7 +1493,6 @@
           }
         }
 
-        // Knights (Eq. 6 collapses pinned knights automatically to 0n)
         let knights = this.bb[ourBase + 1];
         while (knights !== 0n) {
           const from = ctz64(knights);
@@ -1538,7 +1506,6 @@
           }
         }
 
-        // Sliders (Bishops, Rooks, Queens via single BetweenSquareMask & allOcc instruction)
         const genSliders = (bbVal, rays) => {
           let pcs = bbVal;
           while (pcs !== 0n) {
@@ -1753,7 +1720,7 @@
         }
       }
 
-      searchBestMove(maxDepth = 3, timeBudgetMs = 900) {
+      searchBestMove(maxDepth = 3, timeBudgetMs = 850) {
         const startMs = performance.now();
         this.maskChecks = 0;
         let nodes = 0;
@@ -1843,7 +1810,6 @@
             bestMove = iterBestMove;
             bestScore = iterBestScore;
             completedDepth = d;
-            // Move bestMove to index 0 for PV ordering next depth
             const bi = rootMoves.indexOf(bestMove);
             if (bi > 0) {
               rootMoves.splice(bi, 1);
@@ -1938,8 +1904,8 @@
     };
 
     const app = {
-      mode: "ai",          // "ai" | "pvp" | "walled"
-      humanSide: 0,        // 0=White, 1=Black
+      mode: "ai",
+      humanSide: 0,
       difficulty: "club",
       flipped: false,
       selectedSq: -1,
@@ -1947,10 +1913,10 @@
       showPins: true,
       aiThinking: false,
       aiTimer: null,
-      history: [],         // { move, san, undo }
+      history: [],
       repCounts: new Map(),
       lastSearchStats: null,
-      gameOver: null       // null | { text, tone }
+      gameOver: null
     };
 
     function announce(msg) {
@@ -2036,7 +2002,6 @@
         const bit = 1n << BigInt(sq);
         const nextMask = engine.wallMask ^ bit;
         engine.compileTables(nextMask);
-        // Ensure wall didn't invalidate EP square
         if (engine.epSq >= 0 && ((nextMask >> BigInt(engine.epSq)) & 1n) !== 0n) engine.epSq = -1;
         renderGame();
         announce(`Toggled wall on ${sqName(sq)}`);
@@ -2098,7 +2063,7 @@
     function updateStatusOnly(text, tone) {
       const tag = document.getElementById("game-status-tag");
       const lbl = document.getElementById("game-status-text");
-      tag.className = "status-tag " + tone;
+      tag.className = "status-pill " + tone;
       lbl.textContent = text;
     }
 
@@ -2116,7 +2081,6 @@
       }
 
       const renderCaps = (sideIdx) => {
-        // Pieces captured BY sideIdx (so missing enemy pieces)
         const base = (sideIdx ^ 1) * 6;
         let html = "";
         for (const t of [4, 3, 2, 1, 0]) {
@@ -2185,18 +2149,6 @@
       const inCheck = engine.isInCheck();
       app.gameOver = evaluateGameState(moves.length, inCheck);
 
-      // Rank and file labels aligned with orientation
-      const ranksHtml = [];
-      const filesHtml = [];
-      for (let idx = 0; idx < 8; idx++) {
-        const r = app.flipped ? idx + 1 : 8 - idx;
-        const f = app.flipped ? 7 - idx : idx;
-        ranksHtml.push(`<span>${r}</span>`);
-        filesHtml.push(`<span>${FILES[f]}</span>`);
-      }
-      document.getElementById("rank-labels").innerHTML = ranksHtml.join("");
-      document.getElementById("file-labels").innerHTML = filesHtml.join("");
-
       const selectedTargets = new Set();
       if (app.selectedSq !== -1) {
         for (const m of moves) {
@@ -2234,6 +2186,20 @@
             btn.innerHTML = pieceSvg(p);
           }
 
+          // Clean tournament coordinates inside edge squares
+          if (ff === 0) {
+            const rk = document.createElement("span");
+            rk.className = "coord-rank";
+            rk.textContent = String(r + 1);
+            btn.appendChild(rk);
+          }
+          if (rr === 7) {
+            const fl = document.createElement("span");
+            fl.className = "coord-file";
+            fl.textContent = FILES[f];
+            btn.appendChild(fl);
+          }
+
           if (sq === lastFrom) btn.classList.add("is-last-from");
           if (sq === lastTo) btn.classList.add("is-last-to");
           if (sq === app.selectedSq) btn.classList.add("is-selected");
@@ -2252,7 +2218,6 @@
         }
       }
 
-      // Status & Telemetry
       const lastBadge = document.getElementById("lbl-last-move");
       if (lastEntry) {
         lastBadge.hidden = false;
@@ -2270,21 +2235,19 @@
       }
 
       if (app.lastSearchStats && app.mode !== "pvp") {
-        document.getElementById("met-nodes").textContent = `${app.lastSearchStats.nodes.toLocaleString()} (D${app.lastSearchStats.depth})`;
-        document.getElementById("met-nodes-lbl").textContent = `AI search in ${app.lastSearchStats.elapsedMs} ms`;
-        document.getElementById("met-masks").textContent = `${(app.lastSearchStats.nps / 1000).toFixed(1)} kN/s`;
-        document.getElementById("met-masks-lbl").textContent = `${app.lastSearchStats.maskChecks.toLocaleString()} mask checks`;
+        document.getElementById("met-nodes-lbl").textContent = `Search (D${app.lastSearchStats.depth}, ${app.lastSearchStats.elapsedMs} ms)`;
+        document.getElementById("met-nodes").textContent = `${app.lastSearchStats.nodes.toLocaleString()} nodes`;
+        document.getElementById("met-masks-lbl").textContent = `${(app.lastSearchStats.nps / 1000).toFixed(1)} kN/s`;
+        document.getElementById("met-masks").textContent = `${app.lastSearchStats.maskChecks.toLocaleString()} masks`;
       } else {
-        document.getElementById("met-nodes").textContent = `${moves.length} legal`;
-        document.getElementById("met-nodes-lbl").textContent = "Current legal moves";
-        document.getElementById("met-masks").textContent = `${genMaskChecks} masks`;
-        document.getElementById("met-masks-lbl").textContent = "Mask checks this ply";
+        document.getElementById("met-nodes-lbl").textContent = "Legal moves";
+        document.getElementById("met-nodes").textContent = String(moves.length);
+        document.getElementById("met-masks-lbl").textContent = "Mask checks";
+        document.getElementById("met-masks").textContent = String(genMaskChecks);
       }
 
-      const pinCount = popcount64(analysis.pinnedBB);
-      document.getElementById("met-pins").textContent = `${pinCount} pinned`;
+      document.getElementById("met-pins").textContent = String(popcount64(analysis.pinnedBB));
 
-      // Tech Drawer
       document.getElementById("dbg-compile").textContent = `${engine.lastCompileTimeUs} µs`;
       document.getElementById("dbg-wallmask").textContent = toHex64(engine.wallMask);
       document.getElementById("dbg-allocc").textContent = toHex64(engine.allOcc);
@@ -2319,8 +2282,7 @@
       btn.addEventListener("click", () => {
         app.mode = btn.dataset.mode;
         document.querySelectorAll(".mode-opt").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-        document.getElementById("row-human-side").hidden = app.mode === "pvp";
-        document.getElementById("row-difficulty").hidden = app.mode === "pvp";
+        document.getElementById("setup-opts").hidden = app.mode === "pvp";
         document.getElementById("wall-tools").hidden = app.mode !== "walled";
         if (app.mode !== "walled") app.wallPaintMode = false;
         startNewGame(app.mode === "walled");
@@ -2376,7 +2338,6 @@
     });
 
     document.getElementById("btn-wall-pillars").addEventListener("click", () => {
-      // c4(26), f4(29), c5(34), f5(37)
       let wm = (1n << 26n) | (1n << 29n) | (1n << 34n) | (1n << 37n);
       wm &= (~(engine.occ[0] | engine.occ[1])) & U64;
       engine.compileTables(wm);
